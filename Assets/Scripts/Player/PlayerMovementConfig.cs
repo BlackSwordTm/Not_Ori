@@ -97,22 +97,20 @@ public class PlayerMovementConfig : ScriptableObject
     public float swingGravityMultiplier = 1f;
     [Tooltip("Затухание скорости при раскачке (0 — нет).")]
     [Range(0f, 1f)] public float swingDamping = 0.1f;
-    [Tooltip("Множитель скорости после отпускания крюка (отцепление / прыжок с раскачки).")]
+    [Tooltip("Множитель скорости после отпускания крюка (отцепление от раскачки).")]
     public float swingReleaseBoost = 1.08f;
-    [Tooltip("Высота подскока при прыжке с раскачки, юнитов.")]
-    public float swingJumpHeight = 2.5f;
     [Tooltip("Предельная скорость на тросе, юнитов/сек.")]
     public float swingMaxSpeed = 28f;
     [Tooltip("Скорость подтягивания к точке, юнитов/сек.")]
     public float pullSpeed = 20f;
     [Tooltip("Расстояние до точки, на котором трос не останавливает игрока, а протаскивает дальше (прокид).")]
     public float pullPassDistance = 0.4f;
-    [Tooltip("Какая доля скорости подтягивания остаётся после прокида через точку (0.6 ≈ +2.4 юнита над точкой).")]
-    public float pullExitSpeedMultiplier = 0.6f;
+    [Tooltip("Какая доля скорости подтягивания остаётся после прокида. 1.0 — без потери скорости (мощный выброс), 0.7 — спокойнее.")]
+    public float pullExitSpeedMultiplier = 1f;
     [Tooltip("Дополнительный «подкидывающий» импульс при прокиде, юнитов/сек (0 — только направление троса).")]
     public float pullExitUpBoost = 0f;
-    [Tooltip("Сколько секунд после прокида игнорировать управление, чтобы импульс не съедался торможением.")]
-    public float pullExitControlLock = 0.06f;
+    [Tooltip("Сколько секунд после прокида игрок летит по инерции: воздушное торможение не гасит скорость (рывок и прыжок при этом доступны).")]
+    public float pullExitMomentum = 0.25f;
     [Tooltip("Если игрок перестал приближаться к точке (упёрся в геометрию) дольше этого времени — прокид всё равно срабатывает, сек.")]
     public float pullStallTime = 0.15f;
     [Tooltip("Максимальная длительность подтягивания: страховка от «висения» на крюке, сек.")]
@@ -133,6 +131,12 @@ public class PlayerMovementConfig : ScriptableObject
     public float bashThrowSpeed = 14f;
     [Tooltip("Масштаб времени мира во время прицеливания.")]
     [Range(0.01f, 1f)] public float bashSlowMoScale = 0.08f;
+    [Tooltip("Скорость поворота прицела, градусов/сек. Стрелка «крутится» плавно, а не прыгает по 8 направлениям.")]
+    public float bashAimRotateSpeed = 720f;
+    [Tooltip("Разрешить прицеливание мышью: направление отскока — на курсор.")]
+    public bool bashAimUseMouse = true;
+    [Tooltip("На сколько пикселей нужно сдвинуть мышь, чтобы переключиться на прицел мышью.")]
+    public float bashAimMouseDeadPixels = 3f;
     [Tooltip("Сколько реальных секунд можно целиться, прежде чем отскок сработает сам.")]
     public float bashMaxAimSeconds = 4f;
     [Tooltip("Сколько секунд после отскока игнорировать горизонтальный ввод.")]

@@ -50,6 +50,12 @@ public class PlayerController : MonoBehaviour
     public Vector2 MoveInput { get; private set; }
     public bool InputLocked => _inputLockTimer > 0f;
 
+    /// <summary>
+    /// Идёт «фаза инерции»: горизонтальное торможение не применяется, но способности
+    /// (рывок, прыжок, крюк, Bash) доступны. Нужна после прокида крюком и запусков.
+    /// </summary>
+    public bool HasMomentum => _momentumTimer > 0f;
+
     public bool JumpHeld => InputReader != null && InputReader.JumpHeld;
     public bool DashHeld => InputReader != null && InputReader.DashHeld;
     public bool GrappleHeld => InputReader != null && InputReader.GrappleHeld;
@@ -110,6 +116,7 @@ public class PlayerController : MonoBehaviour
     float _dashCooldownTimer;
     float _grappleCooldownTimer;
     float _inputLockTimer;
+    float _momentumTimer;
     int _dashCharges;
     Vector2 _spawnPosition;
     Coroutine _hitstop;
@@ -219,6 +226,7 @@ public class PlayerController : MonoBehaviour
         _dashCooldownTimer = Mathf.Max(0f, _dashCooldownTimer - dt);
         _grappleCooldownTimer = Mathf.Max(0f, _grappleCooldownTimer - dt);
         _inputLockTimer = Mathf.Max(0f, _inputLockTimer - dt);
+        _momentumTimer = Mathf.Max(0f, _momentumTimer - dt);
     }
 
     // ------------------------------------------------------------------ способности и таймеры
@@ -232,6 +240,12 @@ public class PlayerController : MonoBehaviour
     public void ResetCoyote() => _coyoteTimer = 0f;
 
     public void SetInputLock(float seconds) => _inputLockTimer = Mathf.Max(_inputLockTimer, seconds);
+
+    /// <summary>
+    /// Фаза инерции: воздушное торможение не гасит горизонтальную скорость,
+    /// но рывок/прыжок/крюк/Bash остаются доступны (в отличие от <see cref="SetInputLock"/>).
+    /// </summary>
+    public void SetMomentum(float seconds) => _momentumTimer = Mathf.Max(_momentumTimer, seconds);
 
     public void ConsumeDashCharge()
     {

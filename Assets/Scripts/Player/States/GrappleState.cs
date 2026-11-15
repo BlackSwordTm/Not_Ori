@@ -1,15 +1,15 @@
 using UnityEngine;
 
 /// <summary>
-/// Крюк-кошка — одна механика с двумя режимами, режим задаёт сама точка зацепа.
-/// Срабатывает ПО НАЖАТИЮ (держать кнопку не нужно): трос цепляется и держится сам,
-/// повторное нажатие — отцепиться.
+/// Крюк-кошка — одна механика с двумя режимами, режим задаёт сама точка зацепа:
 ///
-///  • Swing — зацеп и катание на тросе (маятник, «раскачка» вводом, отцепление с разгоном).
+///  • Swing — зацеп и катание на тросе (маятник, «раскачка» вводом). Работает ПО УДЕРЖАНИЮ:
+///    держим кнопку — висим/качаемся, отпустили — отцепились с разгоном.
 ///    Это элемент платформинга «точки для крюка-кошки» (реф. DDrace Network).
-///  • Pull — подтягивание с ПРОКИДОМ: трос втягивает игрока к точке и на подходе
-///    протаскивает его за крюк (как Grapple в Ori). Висения у точки нет — игрок
-///    пролетает дальше и продолжает полёт под гравитацией.
+///
+///  • Pull — подтягивание с ПРОКИДОМ. Работает ПО НАЖАТИЮ: трос втягивает игрока к точке
+///    и на подходе протаскивает его за крюк (как Grapple в Ori), кнопку держать не нужно.
+///    Висения у точки нет — игрок пролетает дальше и продолжает полёт под гравитацией.
 ///
 /// Трос реализован как жёсткое ограничение расстояния + тангенциальное ускорение от ввода,
 /// поэтому ощущение «живого» маятника сохраняется и не зависит от настроек джойнтов.
@@ -73,12 +73,25 @@ public class GrappleState : PlayerStateBase
             return;
         }
 
-        // Крюк работает ПО НАЖАТИЮ, а не по удержанию: трос держится сам.
-        // Повторное нажатие кнопки — отцепиться (для Swing с разгоном).
-        if (C.GrapplePressed && Time.time - _attachTime > 0.1f)
+        if (_pulling)
         {
-            Release();
-            return;
+            // ПОДТЯЖКА работает ПО НАЖАТИЮ: трос тянет сам, кнопку можно отпускать.
+            // Повторное нажатие — досрочно отменить подтяжку.
+            if (C.GrapplePressed && Time.time - _attachTime > 0.1f)
+            {
+                Release();
+                return;
+            }
+        }
+        else
+        {
+            // РАСКАЧКА работает ПО УДЕРЖАНИЮ: держим кнопку — висим на тросе,
+            // отпустили — отцепились с разгоном (как было изначально).
+            if (!C.GrappleHeld && Time.time - _attachTime > 0.05f)
+            {
+                Release();
+                return;
+            }
         }
 
         Vector2 anchorPosition = _anchor.Position;
@@ -98,10 +111,10 @@ public class GrappleState : PlayerStateBase
         C.ShowRope(true, M.Position, anchorPosition);
 
         // ----- выходы -----
-        // Прыжок с троса: у Pull — досрочный подскок к точке, у Swing — прыжок с сохранением момента.
-        if (C.JumpBufferActive)
+        // Прыжок во время подтяжки — досрочный подскок к точке (у раскачки прыжка нет).
+        if (_pulling && C.JumpBufferActive)
         {
-            JumpOff(directionToAnchor);
+            PullJump(directionToAnchor);
             return;
         }
 
@@ -182,8 +195,8 @@ public class GrappleState : PlayerStateBase
 
         M.Velocity = exitVelocity;
 
-        // короткая блокировка: иначе воздушное торможение сразу съест импульс
-        C.SetInputLock(Cfg.pullExitControlLock);
+        // фаза инерции: скорость не гасится воздушным торможением, но рывок/прыжок доступны
+        C.SetMomentum(Cfg.pullExitMomentum);
 
         To(PlayerStateId.Normal);
     }
@@ -198,25 +211,15 @@ public class GrappleState : PlayerStateBase
         To(PlayerStateId.Normal);
     }
 
-    void JumpOff(Vector2 directionToAnchor)
+    /// <summary>Досрочный выход из подтяжки: подскок вверх + остаток тяги к точке.</summary>
+    void PullJump(Vector2 directionToAnchor)
     {
         C.ConsumeJumpBuffer();
         C.ResetCoyote();
 
-        if (_pulling)
-        {
-            // досрочный выход из подтягивания: подскок вверх + остаток тяги к точке
-            M.Velocity =
-                M.Up * PlayerMovementConfig.VelocityForHeight(Cfg.pullJumpHeight, M.GravityMagnitude) +
-                directionToAnchor * (Cfg.pullSpeed * 0.35f);
-        }
-        else
-        {
-            // прыжок с раскачки: сохраняем момент качания и добавляем вертикальный импульс
-            M.Velocity =
-                M.Velocity * Cfg.swingReleaseBoost +
-                M.Up * PlayerMovementConfig.VelocityForHeight(Cfg.swingJumpHeight, M.GravityMagnitude);
-        }
+        M.Velocity =
+            M.Up * PlayerMovementConfig.VelocityForHeight(Cfg.pullJumpHeight, M.GravityMagnitude) +
+            directionToAnchor * (Cfg.pullSpeed * 0.35f);
 
         C.AirJumpUsed = false;
         C.RaiseJumped(false);

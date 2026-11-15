@@ -113,7 +113,10 @@ public class PlayerDebugHud : MonoBehaviour
                 return "Скольжение: стена не помечена ClimbableSurface (или не нажато В стену для лазания).";
 
             case PlayerStateId.Grapple:
-                return "Крюк: E ещё раз — отцепиться; прыжок — подскок с троса; Shift — рывок.";
+                return "Крюк: Swing — держи E, отпусти для отцепа; Pull — тянет сам, E ещё раз отменяет.";
+
+            case PlayerStateId.Bash:
+                return "Bash: крути прицел мышью или стиком/WASD, отпусти кнопку — отскок.";
 
             default:
                 return string.Empty;

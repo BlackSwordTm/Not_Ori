@@ -20,7 +20,9 @@ public class NormalState : PlayerStateBase
         // InputLocked = сразу после прыжка со стены/лазания или внешнего запуска:
         // управление не читаем, но и НЕ тормозим — иначе скорость отталкивания съедается
         // воздушным торможением за время блокировки.
+        // HasMomentum = фаза инерции (прокид крюком): торможение тоже не применяем.
         bool locked = C.InputLocked;
+        bool keepMomentum = C.HasMomentum;
         float moveX = locked ? 0f : Vector2.Dot(C.MoveInput, M.Right);
 
         HandleJump();
@@ -29,7 +31,7 @@ public class NormalState : PlayerStateBase
         bool gliding = !locked && HandleGlide(moveX, dt);
         if (!gliding)
         {
-            if (!locked)
+            if (!locked && !keepMomentum)
                 ApplyHorizontalMovement(moveX, dt);
 
             if (M.IsGrounded)
