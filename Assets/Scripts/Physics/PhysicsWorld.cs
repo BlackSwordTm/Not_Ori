@@ -26,6 +26,26 @@ public class PhysicsWorld
         return Gravity;        
     }
 
+    /// <summary>
+    /// Гравитация в конкретной точке мира. Учитывает антигравитационные зоны
+    /// (элемент платформинга №2), которые регистрируются через <see cref="GravityZone"/>.
+    /// Если точка не находится ни в одной зоне — возвращает глобальную <see cref="Gravity"/>.
+    /// </summary>
+    public static Vector2 GetGravity(Vector2 worldPosition)
+    {
+        return GravityZone.Sample(worldPosition, Gravity);
+    }
+
+    /// <summary>
+    /// Шаг физики с учётом мировой шкалы времени. Нужен системам, которые интегрируют движение
+    /// вручную (контроллер персонажа): при <see cref="WorldTimeScale"/> &lt; 1 их шаг замедляется
+    /// вместе с миром. Обычные Rigidbody2D замедляются через Time.timeScale — это отдельный механизм.
+    /// </summary>
+    public static float GetScaledDeltaTime()
+    {
+        return FixedDeltaTime * WorldTimeScale;
+    }
+
     public static void SetWorldTimeScale(float scale)
     {
         WorldTimeScale = Mathf.Clamp(scale, 0.01f, 4f);
