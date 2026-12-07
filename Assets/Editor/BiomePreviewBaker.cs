@@ -35,7 +35,9 @@ namespace NotOri
                 AssetDatabase.CreateFolder("Assets/Generated", "BiomePreview");
 
             Scene current = SceneManager.GetActiveScene();
-            Scene preview = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
+            bool untitled = string.IsNullOrEmpty(current.path);
+            Scene preview = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,
+                untitled ? NewSceneMode.Single : NewSceneMode.Additive);
             SceneManager.SetActiveScene(preview);
 
             GameObject root = new GameObject("BiomePreview");
@@ -65,8 +67,8 @@ namespace NotOri
                 AddLabel(root.transform, new Vector3(128f, 5.4f, 0f), "Древний Страж", 28, new Color(0.75f, 0.36f, 0.88f, 1f));
             }
 
-            PersistSprites(root.transform);
             AddBackground(root.transform, builder.WorldBounds);
+            PersistSprites(root.transform);
             AddRoomLabels(root.transform, builder);
             AddPlatformingLabels(root.transform);
             AddLabel(root.transform, new Vector3(builder.StartPosition.x, builder.StartPosition.y + 2.2f, 0f),
@@ -74,8 +76,11 @@ namespace NotOri
             AddCamera(root.transform, builder.WorldBounds);
 
             EditorSceneManager.SaveScene(preview, PreviewPath);
-            SceneManager.SetActiveScene(current);
-            EditorSceneManager.CloseScene(preview, true);
+            if (!untitled)
+            {
+                SceneManager.SetActiveScene(current);
+                EditorSceneManager.CloseScene(preview, true);
+            }
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();

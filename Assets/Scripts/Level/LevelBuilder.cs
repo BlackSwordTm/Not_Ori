@@ -540,36 +540,41 @@ public class LevelBuilder : MonoBehaviour
         if (kind == PlatformKind.OneWay)
             return;
 
+        // фиксированное зерно от позиции: один и тот же декор при каждом запуске/бейке
+        int seed = Mathf.Abs(Mathf.RoundToInt(go.transform.position.x * 97f + go.transform.position.y * 31f)) + 7;
+        System.Random rng = new System.Random(seed);
+        float R(float min, float max) => (float)(min + (max - min) * rng.NextDouble());
+
         int grassCount = horizontal ? Mathf.Clamp(Mathf.RoundToInt(width / 2.2f), 1, 10) : 0;
         for (int i = 0; i < grassCount; i++)
         {
-            float x = -width * 0.5f + (i + 0.5f) * (width / grassCount) + Random.Range(-0.25f, 0.25f);
-            SpriteRenderer grass = Vis.Sprite(go.transform, "Grass", ArtLibrary.Grass(10 + i),
-                Color.Lerp(Palette.Moss, Palette.MossBright, Random.value * 0.5f), 4,
+            float x = -width * 0.5f + (i + 0.5f) * (width / grassCount) + R(-0.25f, 0.25f);
+            SpriteRenderer grass = Vis.Sprite(go.transform, "Grass", ArtLibrary.Grass(seed + i),
+                Color.Lerp(Palette.Moss, Palette.MossBright, R(0f, 0.5f)), 4,
                 new Vector3(x, height * 0.5f + 0.02f, 0f), new Vector2(0.55f, 0.28f));
-            grass.transform.localRotation = Quaternion.Euler(0f, 0f, Random.Range(-6f, 6f));
+            grass.transform.localRotation = Quaternion.Euler(0f, 0f, R(-6f, 6f));
         }
 
         if (horizontal && width > 3f)
         {
-            if (Random.value < 0.7f)
+            if (rng.NextDouble() < 0.7)
             {
-                float x = Random.Range(-width * 0.42f, -width * 0.2f);
-                Vis.Sprite(go.transform, "Fern", ArtLibrary.Fern(Random.Range(1, 999)),
+                float x = R(-width * 0.42f, -width * 0.2f);
+                Vis.Sprite(go.transform, "Fern", ArtLibrary.Fern(seed + 11),
                     Color.Lerp(Palette.Moss, Palette.MossBright, 0.35f), 4,
                     new Vector3(x, height * 0.5f + 0.32f, 0f), new Vector2(0.9f, 0.9f));
             }
 
-            if (Random.value < 0.35f)
+            if (rng.NextDouble() < 0.35)
             {
-                float x = Random.Range(width * 0.15f, width * 0.42f);
-                Vis.Sprite(go.transform, "Mushroom", ArtLibrary.Mushroom(Random.Range(1, 999)),
+                float x = R(width * 0.15f, width * 0.42f);
+                Vis.Sprite(go.transform, "Mushroom", ArtLibrary.Mushroom(seed + 23),
                     Palette.Gold, 4, new Vector3(x, height * 0.5f + 0.18f, 0f), new Vector2(0.36f, 0.36f));
             }
 
-            if (Random.value < 0.4f)
+            if (rng.NextDouble() < 0.4)
             {
-                float x = Random.Range(-width * 0.45f, width * 0.45f);
+                float x = R(-width * 0.45f, width * 0.45f);
                 Vis.Sprite(go.transform, "Flower", ArtLibrary.SoftCircle(64, 2f),
                     Palette.WithAlpha(Palette.SpiritCyan, 0.35f), 4,
                     new Vector3(x, height * 0.5f + 0.22f, 0f), new Vector2(0.4f, 0.4f));
@@ -579,12 +584,12 @@ public class LevelBuilder : MonoBehaviour
         int vines = horizontal ? Mathf.Clamp(Mathf.RoundToInt(width / 5f), 0, 3) : 2;
         for (int i = 0; i < vines; i++)
         {
-            float x = Random.Range(-width * 0.45f, width * 0.45f);
-            float length = Random.Range(1.0f, 2.2f);
-            SpriteRenderer vine = Vis.Sprite(go.transform, "Vine", ArtLibrary.Vine(Random.Range(1, 999)),
+            float x = R(-width * 0.45f, width * 0.45f);
+            float length = R(1.0f, 2.2f);
+            SpriteRenderer vine = Vis.Sprite(go.transform, "Vine", ArtLibrary.Vine(seed + 31 + i),
                 Color.Lerp(Palette.Moss, Palette.TerrainLight, 0.4f), 1,
                 new Vector3(x, -height * 0.5f - length * 0.5f, 0f), new Vector2(0.32f, length));
-            vine.transform.localRotation = Quaternion.Euler(0f, 0f, Random.Range(-4f, 4f));
+            vine.transform.localRotation = Quaternion.Euler(0f, 0f, R(-4f, 4f));
         }
 
         if (!horizontal && height > 5f)
