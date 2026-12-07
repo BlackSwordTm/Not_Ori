@@ -1,0 +1,264 @@
+using System.Collections.Generic;
+using System.IO;
+using System.Reflection;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace NotOri
+{
+    /// <summary>
+    /// Собирает статическую сцену-превью биома: все платформы, декор, врагов, святыни,
+    /// колодцы и элементы платформинга становятся обычными объектами сцены, которые можно
+    /// рассматривать в Scene view. Игровая сцена Forest остаётся нетронутой.
+    /// </summary>
+    public static class BiomePreviewBaker
+    {
+        const string PreviewPath = "Assets/Scenes/BiomePreview.unity";
+        const string SpriteFolder = "Assets/Generated/BiomePreview";
+
+        static readonly Dictionary<int, Sprite> SpriteCache = new Dictionary<int, Sprite>();
+
+        [MenuItem("Not Ori/Собрать сцену-превью биома", priority = 20)]
+        public static void Bake()
+        {
+            if (EditorApplication.isPlaying)
+            {
+                EditorUtility.DisplayDialog("Not Ori", "Сначала выйдите из Play Mode.", "Ок");
+                return;
+            }
+
+            if (!AssetDatabase.IsValidFolder("Assets/Generated"))
+                AssetDatabase.CreateFolder("Assets", "Generated");
+            if (!AssetDatabase.IsValidFolder(SpriteFolder))
+                AssetDatabase.CreateFolder("Assets/Generated", "BiomePreview");
+
+            Scene current = SceneManager.GetActiveScene();
+            Scene preview = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
+            SceneManager.SetActiveScene(preview);
+
+            GameObject root = new GameObject("BiomePreview");
+            AddNote(root.transform);
+
+            GameObject builderGo = new GameObject("PreviewBuilder");
+            LevelBuilder builder = builderGo.AddComponent<LevelBuilder>();
+            builder.Build();
+
+            Transform world = builder.World;
+            if (world != null)
+                world.SetParent(root.transform, true);
+
+            Object.DestroyImmediate(builderGo);
+
+            foreach (SkillTree tree in root.GetComponentsInChildren<SkillTree>(true))
+                tree.EnsureBuilt();
+
+            foreach (EnemyBase enemy in root.GetComponentsInChildren<EnemyBase>(true))
+                BuildEnemyVisual(enemy);
+
+            // босс не спавнится LevelBuilder-ом — добавляем его в арену для превью
+            EnemyBase boss = EnemyFactory.Spawn(EnemyKind.Boss, new Vector2(128f, 2f), root.transform);
+            if (boss != null)
+            {
+                BuildEnemyVisual(boss);
+                AddLabel(root.transform, new Vector3(128f, 5.4f, 0f), "Древний Страж", 28, new Color(0.75f, 0.36f, 0.88f, 1f));
+            }
+
+            PersistSprites(root.transform);
+            AddBackground(root.transform, builder.WorldBounds);
+            AddRoomLabels(root.transform, builder);
+            AddPlatformingLabels(root.transform);
+            AddLabel(root.transform, new Vector3(builder.StartPosition.x, builder.StartPosition.y + 2.2f, 0f),
+                "Старт игрока", 20, new Color(0.62f, 0.93f, 0.85f, 0.95f));
+            AddCamera(root.transform, builder.WorldBounds);
+
+            EditorSceneManager.SaveScene(preview, PreviewPath);
+            SceneManager.SetActiveScene(current);
+            EditorSceneManager.CloseScene(preview, true);
+
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+
+            Debug.Log("[Not Ori] Сцена-превью собрана: " + PreviewPath);
+            EditorSceneManager.OpenScene(PreviewPath, OpenSceneMode.Single);
+        }
+
+        [MenuItem("Not Ori/Открыть сцену-превью биома", priority = 21)]
+        public static void OpenPreview()
+        {
+            if (File.Exists(PreviewPath))
+                EditorSceneManager.OpenScene(PreviewPath, OpenSceneMode.Single);
+            else
+                Bake();
+        }
+
+        static void BuildEnemyVisual(EnemyBase enemy)
+        {
+            if (enemy == null)
+                return;
+
+            MethodInfo method = enemy.GetType().GetMethod("BuildVisual",
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            method?.Invoke(enemy, null);
+        }
+
+        static void AddNote(Transform parent)
+        {
+            AddLabel(parent, new Vector3(70f, 56f, 0f), "BIOME PREVIEW · для игры открой Assets/Scenes/Forest.unity", 26,
+                new Color(0.62f, 0.93f, 0.85f, 0.9f));
+        }
+
+        static void AddRoomLabels(Transform parent, LevelBuilder builder)
+        {
+            foreach (RoomDef room in builder.Rooms)
+            {
+                AddLabel(parent,
+                    new Vector3(room.Bounds.center.x, room.Bounds.center.y, 0f),
+                    room.Title, 32, new Color(0.58f, 0.7f, 0.66f, 0.85f));
+            }
+        }
+
+        static void AddBackground(Transform parent, Rect bounds)
+        {
+            GameObject go = new GameObject("PreviewBackground");
+            go.transform.SetParent(parent, true);
+            go.transform.position = new Vector3(bounds.center.x, bounds.center.y, 1f);
+            go.transform.localScale = new Vector3(bounds.width + 40f, bounds.height + 40f, 1f);
+
+            SpriteRenderer renderer = go.AddComponent<SpriteRenderer>();
+            renderer.sprite = ArtLibrary.White;
+            renderer.color = new Color(0.015f, 0.05f, 0.055f, 1f);
+            renderer.sortingOrder = -1000;
+        }
+
+        static void AddPlatformingLabels(Transform parent)
+        {
+            foreach (FadingPlatform platform in parent.GetComponentsInChildren<FadingPlatform>(true))
+                AddLabel(parent, platform.transform.position + Vector3.up * 1.4f, "Пропадающая платформа", 18, new Color(1f, 0.77f, 0.42f, 0.9f));
+
+            foreach (GravityZone zone in parent.GetComponentsInChildren<GravityZone>(true))
+                AddLabel(parent, zone.transform.position + Vector3.up * 4.2f, "Антигравитация", 18, new Color(0.75f, 0.36f, 0.88f, 0.9f));
+
+            foreach (SurfaceModifier surface in parent.GetComponentsInChildren<SurfaceModifier>(true))
+                AddLabel(parent, surface.transform.position + Vector3.up * 1.0f,
+                    surface.Type == SurfaceType.Ice ? "Лёд" : "Мёд", 18,
+                    surface.Type == SurfaceType.Ice ? new Color(0.42f, 0.78f, 1f, 0.9f) : new Color(1f, 0.77f, 0.42f, 0.9f));
+
+            foreach (Launcher launcher in parent.GetComponentsInChildren<Launcher>(true))
+                AddLabel(parent, launcher.transform.position + Vector3.up * 1.4f, "Поток / батут", 18, new Color(0.62f, 0.93f, 0.85f, 0.9f));
+
+            foreach (GrappleAnchor anchor in parent.GetComponentsInChildren<GrappleAnchor>(true))
+                AddLabel(parent, anchor.transform.position + Vector3.up * 1.2f, "Крюк", 16, new Color(0.62f, 0.93f, 0.85f, 0.85f));
+        }
+
+        static void AddLabel(Transform parent, Vector3 position, string value, int fontSize, Color color)
+        {
+            GameObject go = new GameObject("Label_" + value);
+            go.transform.SetParent(parent, true);
+            go.transform.position = position;
+
+            TextMesh mesh = go.AddComponent<TextMesh>();
+            mesh.text = value;
+            mesh.fontSize = fontSize;
+            mesh.characterSize = 0.55f;
+            mesh.anchor = TextAnchor.MiddleCenter;
+            mesh.alignment = TextAlignment.Center;
+            mesh.color = color;
+            mesh.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+
+            MeshRenderer renderer = go.GetComponent<MeshRenderer>();
+            if (renderer != null)
+                renderer.sortingOrder = 200;
+        }
+
+        static void AddCamera(Transform parent, Rect bounds)
+        {
+            GameObject go = new GameObject("PreviewCamera");
+            go.transform.SetParent(parent, true);
+            go.transform.position = new Vector3(bounds.center.x, bounds.center.y, -10f);
+
+            Camera camera = go.AddComponent<Camera>();
+            camera.orthographic = true;
+            camera.orthographicSize = Mathf.Max(24f, bounds.height * 0.55f);
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = new Color(0.03f, 0.08f, 0.09f, 1f);
+            camera.nearClipPlane = 0.1f;
+            camera.farClipPlane = 200f;
+        }
+
+        // ------------------------------------------------------------------ спрайты в ассеты
+
+        static void PersistSprites(Transform root)
+        {
+            SpriteRenderer[] renderers = root.GetComponentsInChildren<SpriteRenderer>(true);
+            foreach (SpriteRenderer renderer in renderers)
+            {
+                if (renderer == null || renderer.sprite == null)
+                    continue;
+
+                if (AssetDatabase.Contains(renderer.sprite))
+                    continue;
+
+                Sprite saved = SaveSprite(renderer.sprite);
+                if (saved != null)
+                    renderer.sprite = saved;
+            }
+        }
+
+        static Sprite SaveSprite(Sprite sprite)
+        {
+            int id = sprite.GetInstanceID();
+            if (SpriteCache.TryGetValue(id, out Sprite cached) && cached != null)
+                return cached;
+
+            Texture2D texture = sprite.texture;
+            if (texture == null)
+                return null;
+
+            string name = Sanitize(sprite.name) + "_" + texture.width + "x" + texture.height;
+            string path = SpriteFolder + "/" + name + ".png";
+            string fullPath = Path.Combine(Directory.GetCurrentDirectory(), path);
+
+            try
+            {
+                File.WriteAllBytes(fullPath, texture.EncodeToPNG());
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogWarning($"[Not Ori] Не удалось сохранить спрайт {sprite.name}: {e.Message}");
+                return null;
+            }
+
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+            TextureImporter importer = AssetImporter.GetAtPath(path) as TextureImporter;
+            if (importer != null)
+            {
+                importer.textureType = TextureImporterType.Sprite;
+                importer.spriteImportMode = SpriteImportMode.Single;
+                importer.spritePixelsPerUnit = ArtLibrary.PPU;
+                importer.spriteBorder = sprite.border;
+                importer.mipmapEnabled = false;
+                importer.alphaIsTransparency = true;
+                importer.filterMode = FilterMode.Bilinear;
+                importer.wrapMode = TextureWrapMode.Clamp;
+                importer.SaveAndReimport();
+            }
+
+            Sprite asset = AssetDatabase.LoadAssetAtPath<Sprite>(path);
+            SpriteCache[id] = asset;
+            return asset;
+        }
+
+        static string Sanitize(string value)
+        {
+            if (string.IsNullOrEmpty(value))
+                value = "sprite";
+
+            foreach (char c in Path.GetInvalidFileNameChars())
+                value = value.Replace(c, '_');
+            value = value.Replace(',', '_').Replace(' ', '_').Replace('.', '_');
+            return value.Length > 90 ? value.Substring(0, 90) : value;
+        }
+    }
+}

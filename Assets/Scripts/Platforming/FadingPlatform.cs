@@ -28,6 +28,13 @@ public class FadingPlatform : MonoBehaviour
     Renderer[] _renderers;
     bool _busy;
 
+    /// <summary>Настройка из кода (левел-билдер).</summary>
+    public void Configure(float blinkSeconds, float hiddenSeconds)
+    {
+        blinkDuration = Mathf.Max(0.1f, blinkSeconds);
+        hiddenDuration = Mathf.Max(0.1f, hiddenSeconds);
+    }
+
     void Reset()
     {
         if (GetComponent<Collider2D>() == null)

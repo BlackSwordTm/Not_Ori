@@ -72,6 +72,8 @@ public class UIRoot : MonoBehaviour
     RectTransform _playerMarker;
     readonly List<Image> _mapRooms = new List<Image>();
     readonly List<Text> _mapLabels = new List<Text>();
+    readonly List<Image> _mapCheckpointIcons = new List<Image>();
+    Image _bossMarker;
 
     readonly List<Button> _navButtons = new List<Button>();
     int _navIndex;
@@ -416,6 +418,10 @@ public class UIRoot : MonoBehaviour
         _mapContent = UITheme.Rect(_map, "MapContent", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
             new Vector2(0f, 0f), new Vector2(1200f, 580f));
 
+        UITheme.Label(_map, "◆ вы здесь      ◆ колодец      ■ исследовано      ■ не открыто      ✦ босс",
+            16, Palette.TextDim, TextAnchor.MiddleCenter,
+            new Vector2(0.5f, 0.5f), new Vector2(0f, -300f), new Vector2(1100f, 26f));
+
         UITheme.Button(_map, "Закрыть", new Vector2(0f, -356f), new Vector2(300f, 52f), CloseOverlay, 24);
     }
 
@@ -447,8 +453,21 @@ public class UIRoot : MonoBehaviour
             return;
 
         LevelBuilder level = GameManager.Instance.Level;
-        Rect bounds = level.WorldBounds;
         Vector2 contentSize = _mapContent.sizeDelta;
+
+        // карта строится по реальным границам комнат, а не по всему миру —
+        // иначе половина панели уходит в пустоту
+        float minX = float.MaxValue, minY = float.MaxValue;
+        float maxX = float.MinValue, maxY = float.MinValue;
+        for (int i = 0; i < level.Rooms.Count; i++)
+        {
+            Rect r = level.Rooms[i].Bounds;
+            minX = Mathf.Min(minX, r.xMin);
+            minY = Mathf.Min(minY, r.yMin);
+            maxX = Mathf.Max(maxX, r.xMax);
+            maxY = Mathf.Max(maxY, r.yMax);
+        }
+        Rect bounds = new Rect(minX - 2f, minY - 2f, (maxX - minX) + 4f, (maxY - minY) + 4f);
         float scale = Mathf.Min(contentSize.x / bounds.width, contentSize.y / bounds.height) * 0.9f;
 
         if (_mapRooms.Count == 0)
@@ -464,18 +483,35 @@ public class UIRoot : MonoBehaviour
                 image.type = Image.Type.Sliced;
                 _mapRooms.Add(image);
 
-                Text label = UITheme.Label(image.transform, room.Title, 16, Palette.TextDim,
+                Text label = UITheme.Label(image.transform, room.Title, 13, Palette.TextDim,
                     TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), Vector2.zero,
-                    new Vector2(image.rectTransform.sizeDelta.x, 26f));
+                    new Vector2(Mathf.Max(60f, image.rectTransform.sizeDelta.x), 40f));
                 _mapLabels.Add(label);
             }
 
+            for (int i = 0; i < level.Checkpoints.Count; i++)
+            {
+                Image icon = UITheme.Panel(_mapContent, "Checkpoint", new Vector2(0.5f, 0.5f),
+                    new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(14f, 14f), Palette.SpiritCyan);
+                icon.sprite = ArtLibrary.Diamond(64);
+                icon.type = Image.Type.Simple;
+                icon.raycastTarget = false;
+                _mapCheckpointIcons.Add(icon);
+            }
+
+            _bossMarker = UITheme.Panel(_mapContent, "Boss", new Vector2(0.5f, 0.5f),
+                new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(20f, 20f), Palette.Danger);
+            _bossMarker.sprite = ArtLibrary.Diamond(64);
+            _bossMarker.type = Image.Type.Simple;
+            _bossMarker.raycastTarget = false;
+
             _playerMarker = UITheme.Rect(_mapContent, "Player", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                Vector2.zero, new Vector2(20f, 20f));
+                Vector2.zero, new Vector2(22f, 22f));
             Image marker = _playerMarker.gameObject.AddComponent<Image>();
             marker.sprite = ArtLibrary.Diamond(64);
             marker.color = Palette.Gold;
             marker.raycastTarget = false;
+            _playerMarker.localRotation = Quaternion.Euler(0f, 0f, 45f);
         }
 
         Vector2 offset = new Vector2(
@@ -489,7 +525,8 @@ public class UIRoot : MonoBehaviour
             Vector2 center = new Vector2(room.Bounds.x + room.Bounds.width * 0.5f,
                 room.Bounds.y + room.Bounds.height * 0.5f);
             rect.anchoredPosition = center * scale + offset;
-            rect.sizeDelta = new Vector2(room.Bounds.width * scale - 6f, room.Bounds.height * scale - 6f);
+            rect.sizeDelta = new Vector2(Mathf.Max(18f, room.Bounds.width * scale - 6f),
+                Mathf.Max(18f, room.Bounds.height * scale - 6f));
 
             bool discovered = GameManager.Instance.Progress.HasRoom(room.Id);
             bool current = GameManager.Instance.CurrentRoom == room;
@@ -499,13 +536,44 @@ public class UIRoot : MonoBehaviour
             _mapRooms[i].color = color;
             _mapLabels[i].text = discovered ? room.Title : "?";
             _mapLabels[i].color = discovered ? Palette.Text : Palette.TextDim;
+            _mapLabels[i].rectTransform.sizeDelta = new Vector2(Mathf.Max(60f, rect.sizeDelta.x), 40f);
+        }
+
+        for (int i = 0; i < level.Checkpoints.Count && i < _mapCheckpointIcons.Count; i++)
+        {
+            SoulLink link = level.Checkpoints[i];
+            if (link == null)
+                continue;
+
+            bool active = GameManager.Instance.Progress.HasFlag("checkpoint:" + link.Id);
+            _mapCheckpointIcons[i].rectTransform.anchoredPosition =
+                (Vector2)link.transform.position * scale + offset;
+            _mapCheckpointIcons[i].color = active
+                ? Palette.SpiritCyan
+                : Palette.WithAlpha(Palette.TextDim, 0.45f);
+        }
+
+        if (_bossMarker != null)
+        {
+            RoomDef bossRoom = null;
+            for (int i = 0; i < level.Rooms.Count; i++)
+                if (level.Rooms[i].Id == "boss")
+                    bossRoom = level.Rooms[i];
+
+            if (bossRoom != null)
+            {
+                bool seen = GameManager.Instance.Progress.HasRoom(bossRoom.Id);
+                Vector2 bossPosition = bossRoom.Bounds.center +
+                    new Vector2(bossRoom.Bounds.width * 0.32f, -bossRoom.Bounds.height * 0.32f);
+                _bossMarker.rectTransform.anchoredPosition = bossPosition * scale + offset;
+                _bossMarker.color = seen ? Palette.Danger : Palette.WithAlpha(Palette.Danger, 0.35f);
+            }
         }
 
         if (_playerMarker != null && GameManager.Instance.Player != null)
         {
             Vector2 position = GameManager.Instance.Player.transform.position;
             _playerMarker.anchoredPosition = position * scale + offset;
-            _playerMarker.localRotation = Quaternion.Euler(0f, 0f, 45f);
         }
     }
 

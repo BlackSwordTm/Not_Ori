@@ -7,6 +7,14 @@ public class SkillTree : MonoBehaviour
 
     void Awake()
     {
+        EnsureBuilt();
+    }
+
+    /// <summary>Собрать визуал. Вызывается и в рантайме, и при bake-е сцены-превью.</summary>
+    public void EnsureBuilt()
+    {
+        if (transform.childCount > 0)
+            return;
         Build();
     }
 

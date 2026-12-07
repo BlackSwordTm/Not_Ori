@@ -42,6 +42,13 @@ public class SurfaceModifier : MonoBehaviour
     public float WallSlideMultiplier => Mathf.Max(0.01f, _wallSlideMultiplier);
     public float ClimbSpeedMultiplier => Mathf.Max(0.01f, _climbSpeedMultiplier);
 
+    /// <summary>Настройка из кода (левел-билдер): тип поверхности и её пресет.</summary>
+    public void Configure(SurfaceType type)
+    {
+        _type = type;
+        ApplyPreset();
+    }
+
     void Reset()
     {
         ApplyPreset();

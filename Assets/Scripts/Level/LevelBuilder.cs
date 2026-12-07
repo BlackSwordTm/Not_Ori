@@ -77,10 +77,10 @@ public class LevelBuilder : MonoBehaviour
 
     void AddRooms()
     {
-        _rooms.Add(new RoomDef("start", "Лесная колыбель", new Rect(0f, 0f, 30f, 16f)));
+        _rooms.Add(new RoomDef("start", "Лесная колыбель", new Rect(0f, 0f, 38f, 16f)));
         _rooms.Add(new RoomDef("shaft", "Мшистый колодец", new Rect(2f, 16f, 12f, 32f)));
         _rooms.Add(new RoomDef("branch", "Кривой сук", new Rect(14f, 38f, 28f, 12f)));
-        _rooms.Add(new RoomDef("canopy", "Ветви-мосты", new Rect(42f, 42f, 68f, 12f)));
+        _rooms.Add(new RoomDef("canopy", "Ветви-мосты", new Rect(42f, 44f, 68f, 10f)));
         _rooms.Add(new RoomDef("tower", "Древо-хранитель", new Rect(72f, 28f, 18f, 16f)));
         _rooms.Add(new RoomDef("hub", "Сердце леса", new Rect(38f, 4f, 48f, 24f)));
         _rooms.Add(new RoomDef("wind", "Затонувшая роща", new Rect(86f, 14f, 26f, 14f)));
@@ -231,9 +231,12 @@ public class LevelBuilder : MonoBehaviour
         WallLeft(42f, 46f, 54f);
         WallRight(110f, 42f, 54f);
 
-        Ledge(56f, 61f, 47f);
         Ledge(78f, 84f, 48f);
         Ledge(98f, 104f, 46f);
+
+        FadingLedge(56f, 61f, 47f);
+        SurfacePatch(86f, 94f, 43f, SurfaceType.Ice);
+        BouncePad(new Vector2(49f, 44.3f), Vector2.up, 26f);
 
         MovingPlatform.Spawn(new Vector2(78f, 45f), new Vector2(84f, 45f), 2.6f, 3.2f, _content);
 
@@ -266,12 +269,15 @@ public class LevelBuilder : MonoBehaviour
 
         Ledge(74f, 80f, 32f);
         Ledge(84f, 89f, 36f);
-        Ledge(74f, 80f, 40f);
 
         AddShrine(77f, 32.4f, PlayerAbility.Dash, "dash", "Рывок");
         AddEnemy(EnemyKind.Spitter, new Vector2(86f, 36.85f));
         AddEnemy(EnemyKind.Crawler, new Vector2(75f, 28.45f));
         AddOrb(86f, 41f, OrbKind.Life, 1, "tower_life");
+
+        GravityField(new Vector2(75.5f, 39f), new Vector2(5f, 10f));
+        AddOrb(76f, 43.2f, OrbKind.Energy, 20, "tower_gravity");
+        SurfacePatch(84.2f, 88.8f, 36f, SurfaceType.Honey);
     }
 
     // ------------------------------------------------------------------ сердце леса
@@ -308,8 +314,12 @@ public class LevelBuilder : MonoBehaviour
         AddEnemy(EnemyKind.Charger, new Vector2(66f, 4.5f));
         AddEnemy(EnemyKind.Spitter, new Vector2(45f, 4.85f));
 
-        AddOrb(63f, 14.6f, OrbKind.Life, 1, "hub_life");
+        AddOrb(60f, 17.8f, OrbKind.Life, 1, "hub_life");
         AddOrb(52f, 13.6f, OrbKind.Energy, 20, "hub_energy");
+
+        FadingLedge(58f, 62f, 16.5f);
+        BouncePad(new Vector2(58f, 4.3f), Vector2.up, 26f);
+        SurfacePatch(66.5f, 71.5f, 13f, SurfaceType.Honey);
 
         // терновая стена в корни (нужна для босса)
         BreakableWall.Spawn(new Vector2(84f, 2f), 4f, 4f, "boss_gate", 6, _content);
@@ -463,7 +473,7 @@ public class LevelBuilder : MonoBehaviour
     }
 
     GameObject Slab(string name, float cx, float cy, float width, float height, PlatformKind kind,
-        bool collider = true, bool climbable = false)
+        bool collider = true, bool climbable = false, bool decorate = true)
     {
         GameObject go = new GameObject(name);
         go.transform.SetParent(_content, false);
@@ -520,7 +530,8 @@ public class LevelBuilder : MonoBehaviour
                 go.AddComponent<ClimbableSurface>();
         }
 
-        Decorate(go, width, height, kind, horizontal);
+        if (decorate)
+            Decorate(go, width, height, kind, horizontal);
         return go;
     }
 
@@ -619,6 +630,97 @@ public class LevelBuilder : MonoBehaviour
     void AddWind(Vector2 center, Vector2 size, Vector2 direction, float speed, bool continuous, string id)
     {
         WindCurrent.Spawn(center, size, direction, speed, continuous, _content);
+    }
+
+    /// <summary>Пропадающая платформа (элемент платформинга №1).</summary>
+    void FadingLedge(float x1, float x2, float top)
+    {
+        float width = x2 - x1;
+        GameObject go = Slab("FadingPlatform", (x1 + x2) * 0.5f, top - 0.5f, width, 1f, PlatformKind.Moss);
+
+        Rigidbody2D body = go.AddComponent<Rigidbody2D>();
+        body.bodyType = RigidbodyType2D.Static;
+
+        FadingPlatform platform = go.AddComponent<FadingPlatform>();
+        platform.Configure(1.1f, 4f);
+
+        Vis.Sprite(go.transform, "WarningGlow", ArtLibrary.SoftCircle(128, 2f),
+            Palette.WithAlpha(Palette.Gold, 0.16f), 8, new Vector3(0f, 0.1f, 0f),
+            new Vector2(width * 1.08f, 0.9f));
+    }
+
+    /// <summary>Лёд или мёд (элемент платформинга №4).</summary>
+    void SurfacePatch(float x1, float x2, float top, SurfaceType type)
+    {
+        float width = x2 - x1;
+        GameObject go = Slab("Surface_" + type, (x1 + x2) * 0.5f, top + 0.1f,
+            width, 0.2f, PlatformKind.Stone, true, false, false);
+
+        SurfaceModifier modifier = go.AddComponent<SurfaceModifier>();
+        modifier.Configure(type);
+
+        Color color = type == SurfaceType.Ice ? Palette.Energy : Palette.Gold;
+        color.a = 0.5f;
+        Vis.Sprite(go.transform, "SurfaceTint", ArtLibrary.RoundedRect(64, 10f, 20), color,
+            8, new Vector3(0f, 0.06f, 0f), new Vector2(width, 0.17f), true);
+    }
+
+    /// <summary>Батут (импульсный режим элемента №3; потоки — в WindCurrent).</summary>
+    void BouncePad(Vector2 position, Vector2 direction, float speed)
+    {
+        GameObject go = new GameObject("BouncePad");
+        go.transform.SetParent(_content, false);
+        go.transform.position = position;
+
+        BoxCollider2D trigger = go.AddComponent<BoxCollider2D>();
+        trigger.size = new Vector2(2.2f, 0.8f);
+        trigger.isTrigger = true;
+
+        Launcher launcher = go.AddComponent<Launcher>();
+        launcher.Configure(direction, speed, false, 0f, 0.25f);
+
+        Vis.Sprite(go.transform, "Glow", ArtLibrary.SoftCircle(128, 1.8f),
+            Palette.WithAlpha(Palette.Gold, 0.22f), 4, Vector3.zero, new Vector2(3.2f, 1.6f));
+        Vis.Sprite(go.transform, "Pad", ArtLibrary.RoundedRect(64, 12f, 18),
+            Palette.Wood, 6, new Vector3(0f, 0.05f, 0f), new Vector2(2f, 0.28f), true);
+        Vis.Sprite(go.transform, "Spring", ArtLibrary.SoftCircle(128, 1.5f),
+            Palette.Gold, 7, new Vector3(0f, 0.32f, 0f), new Vector2(0.65f, 0.45f));
+
+        for (int i = -1; i <= 1; i += 2)
+        {
+            SpriteRenderer arrow = Vis.Sprite(go.transform, "Arrow", ArtLibrary.Triangle(64),
+                Palette.WithAlpha(Palette.Gold, 0.7f), 7,
+                new Vector3(i * 0.55f, 0.55f, 0f), new Vector2(0.22f, 0.3f));
+            arrow.transform.localRotation = Quaternion.Euler(0f, 0f, -direction.x * 90f);
+        }
+    }
+
+    /// <summary>Антигравитационная зона (элемент платформинга №2).</summary>
+    void GravityField(Vector2 center, Vector2 size)
+    {
+        GameObject go = new GameObject("GravityZone");
+        go.transform.SetParent(_content, false);
+        go.transform.position = center;
+
+        BoxCollider2D trigger = go.AddComponent<BoxCollider2D>();
+        trigger.size = size;
+        trigger.isTrigger = true;
+
+        GravityZone zone = go.AddComponent<GravityZone>();
+        zone.Configure(Vector2.down);
+
+        Vis.Sprite(go.transform, "Field", ArtLibrary.SoftCircle(128, 1.7f),
+            Palette.WithAlpha(Palette.Boss, 0.09f), 1, Vector3.zero, size);
+        Vis.Sprite(go.transform, "Ring", ArtLibrary.Ring(128, 4f),
+            Palette.WithAlpha(Palette.Boss, 0.18f), 2, Vector3.zero, size * 0.9f);
+
+        for (int i = 0; i < 4; i++)
+        {
+            float x = -size.x * 0.3f + i * (size.x * 0.2f);
+            Vis.Sprite(go.transform, "UpArrow", ArtLibrary.Triangle(64),
+                Palette.WithAlpha(Palette.Boss, 0.45f), 3,
+                new Vector3(x, 0f, 0f), new Vector2(0.3f, 0.42f));
+        }
     }
 
     void AddGrapple(Vector2 position, GrappleAnchorMode mode)

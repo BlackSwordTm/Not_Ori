@@ -22,6 +22,13 @@ public class GravityZone : MonoBehaviour
 
     Collider2D _collider;
 
+    /// <summary>Настройка из кода (левел-билдер).</summary>
+    public void Configure(Vector2 localUpDirection, float scale = 1f)
+    {
+        localUp = localUpDirection.sqrMagnitude > 0.001f ? localUpDirection.normalized : Vector2.down;
+        gravityScale = Mathf.Max(0.01f, scale);
+    }
+
     /// <summary>Вектор гравитации внутри зоны (мировые координаты).</summary>
     public Vector2 GravityVector
     {
