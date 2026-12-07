@@ -43,6 +43,8 @@ public class LevelBuilder : MonoBehaviour
     BossArena _bossArena;
     Transform _decor;
     Transform _content;
+    Transform _backdrop;
+    Transform _foreground;
 
     struct EnemySpawn
     {
@@ -53,10 +55,16 @@ public class LevelBuilder : MonoBehaviour
     public void Build()
     {
         World = new GameObject("Biome_01").transform;
+
+        _backdrop = new GameObject("Backdrop").transform;
+        _backdrop.SetParent(World, false);
+
         _content = new GameObject("Content").transform;
         _content.SetParent(World, false);
         _decor = new GameObject("Decor").transform;
         _decor.SetParent(World, false);
+        _foreground = new GameObject("Foreground").transform;
+        _foreground.SetParent(World, false);
 
         AddRooms();
         BuildStartGrove();
@@ -70,7 +78,8 @@ public class LevelBuilder : MonoBehaviour
         BuildRoots();
         BuildBossArena();
 
-        AddAmbientTorches();
+        BuildBackdrops();
+        AddAmbientTorches();        AddAmbientMotes();
     }
 
     // ------------------------------------------------------------------ комнаты
@@ -149,6 +158,7 @@ public class LevelBuilder : MonoBehaviour
         Ledge(8f, 12f, 11f);
         Ledge(1f, 9f, 13f);
         Ledge(1f, 4f, 14.5f);
+        Ledge(12f, 17f, 8f, PlatformKind.OneWay);
 
         // ступенька к коридору в сердце леса
         Ledge(27f, 30f, 2f);
@@ -166,7 +176,6 @@ public class LevelBuilder : MonoBehaviour
             "Лес умирает. Ты — последний дух, который ещё помнит его песню.");
 
         AddTorch(6f, 6.2f);
-        AddTorch(26f, 8.2f);
     }
 
     // ------------------------------------------------------------------ шахта
@@ -185,6 +194,8 @@ public class LevelBuilder : MonoBehaviour
         Ledge(8f, 12f, 35f);
         Ledge(5f, 10f, 40f);
         Ledge(9f, 13f, 44f);
+        Ledge(9f, 13f, 28f, PlatformKind.OneWay);
+        Ledge(4f, 8f, 37f, PlatformKind.OneWay);
 
         AddShrine(3.6f, 16.3f, PlayerAbility.WallClimb, "wall_climb", "Лазание по мху");
         AddEnemy(EnemyKind.Flyer, new Vector2(10f, 27f));
@@ -233,6 +244,7 @@ public class LevelBuilder : MonoBehaviour
 
         Ledge(78f, 84f, 48f);
         Ledge(98f, 104f, 46f);
+        Ledge(70f, 75f, 50f, PlatformKind.OneWay);
 
         FadingLedge(56f, 61f, 47f);
         SurfacePatch(86f, 94f, 43f, SurfaceType.Ice);
@@ -253,7 +265,6 @@ public class LevelBuilder : MonoBehaviour
 
         AddOrb(107f, 48.5f, OrbKind.Life, 1, "canopy_life");
         AddTorch(46f, 46f);
-        AddTorch(96f, 45f);
     }
 
     // ------------------------------------------------------------------ башня
@@ -269,6 +280,7 @@ public class LevelBuilder : MonoBehaviour
 
         Ledge(74f, 80f, 32f);
         Ledge(84f, 89f, 36f);
+        Ledge(84f, 89f, 31f, PlatformKind.OneWay);
 
         AddShrine(77f, 32.4f, PlayerAbility.Dash, "dash", "Рывок");
         AddEnemy(EnemyKind.Spitter, new Vector2(86f, 36.85f));
@@ -302,6 +314,7 @@ public class LevelBuilder : MonoBehaviour
         Ledge(78f, 86f, 20f);
         Ledge(76f, 81f, 24f);
         Ledge(78f, 84f, 27f);
+        Ledge(46f, 52f, 10f, PlatformKind.OneWay);
 
         AddCheckpoint(41f, 4.2f, "hub", "Сердце леса");
 
@@ -328,7 +341,6 @@ public class LevelBuilder : MonoBehaviour
             "Сердце леса ещё бьётся. Древо Предков помнит всех, кто ушёл в корни.");
 
         AddTorch(40f, 7f);
-        AddTorch(84f, 12f);
     }
 
     // ------------------------------------------------------------------ ветряная роща
@@ -377,7 +389,6 @@ public class LevelBuilder : MonoBehaviour
 
         AddGrapple(new Vector2(121f, 33f), GrappleAnchorMode.Pull);
         AddTorch(114f, 22f);
-        AddTorch(128f, 30f);
     }
 
     // ------------------------------------------------------------------ корни
@@ -410,6 +421,8 @@ public class LevelBuilder : MonoBehaviour
         // колонны
         Slab("PillarL", 120f, 3.5f, 1.4f, 7f, PlatformKind.Stone);
         Slab("PillarR", 138f, 3.5f, 1.4f, 7f, PlatformKind.Stone);
+        Ledge(118f, 123f, 8f, PlatformKind.Stone);
+        Ledge(135f, 140f, 13f, PlatformKind.Stone);
 
         GameObject gate = BuildGate(new Vector2(112.6f, 2f), new Vector2(1.2f, 4f));
         _bossArena = gameObject.AddComponent<BossArena>();
@@ -418,12 +431,6 @@ public class LevelBuilder : MonoBehaviour
         if (GameManager.Instance == null || !GameManager.Instance.HasFlag("boss_defeated"))
         {
             AddTorch(118f, 8f);
-            AddTorch(140f, 8f);
-        }
-        else
-        {
-            AddTorch(118f, 8f);
-            AddTorch(140f, 8f);
         }
     }
 
@@ -509,16 +516,61 @@ public class LevelBuilder : MonoBehaviour
         body.sortingOrder = 2;
 
         bool horizontal = width >= height * 1.2f;
+        int seed = Mathf.Abs(Mathf.RoundToInt(cx * 97f + cy * 31f)) + 7;
+        System.Random rng = new System.Random(seed);
+        float R(float min, float max) => (float)(min + (max - min) * rng.NextDouble());
 
         if (horizontal)
         {
-            Vis.Sprite(go.transform, "Top", ArtLibrary.RoundedRect(64, 12f, 18), topColor,
-                3, new Vector3(0f, height * 0.5f - 0.09f, 0f), new Vector2(Mathf.Max(0.2f, width - 0.12f), 0.2f), true);
+            // тёмная «юбка» под платформой — камень уходит в глубину
+            Vis.Sprite(go.transform, "Underside", ArtLibrary.VerticalFade(64, 1.7f),
+                Palette.WithAlpha(Palette.TerrainDark, 0.9f), 1,
+                new Vector3(0f, -height * 0.5f - height * 0.55f, 0f),
+                new Vector2(width * 0.96f, height * 1.1f));
+
+            // тонкая яркая кромка и живая шапка мха
+            Vis.Sprite(go.transform, "Top", ArtLibrary.RoundedRect(64, 12f, 18), Palette.MossBright,
+                3, new Vector3(0f, height * 0.5f - 0.08f, 0f), new Vector2(Mathf.Max(0.2f, width - 0.12f), 0.12f), true);
+
+            if (kind != PlatformKind.Wood)
+            {
+                Vis.Sprite(go.transform, "MossCap", ArtLibrary.MossCap(128, 32, seed % 5), topColor,
+                    4, new Vector3(0f, height * 0.5f + 0.1f, 0f), new Vector2(width, 0.4f), true);
+            }
+
+            if (width > 2f)
+            {
+                float rockSize = Mathf.Clamp(width * 0.12f, 0.45f, 1.1f);
+                Vis.Sprite(go.transform, "RockL", ArtLibrary.Rock((seed + 3) % 7), Palette.TerrainDark,
+                    3, new Vector3(-width * 0.5f + 0.2f, -height * 0.5f + 0.05f, 0f),
+                    new Vector2(rockSize, rockSize * 0.85f));
+                Vis.Sprite(go.transform, "RockR", ArtLibrary.Rock((seed + 9) % 7), Palette.Terrain,
+                    3, new Vector3(width * 0.5f - 0.2f, -height * 0.5f + 0.05f, 0f),
+                    new Vector2(rockSize, rockSize * 0.85f));
+            }
+
+            if (width > 3.5f)
+            {
+                Vis.Sprite(go.transform, "MossPatch", ArtLibrary.MossPatch((seed + 21) % 8),
+                    Palette.WithAlpha(Palette.Moss, 0.4f), 3,
+                    new Vector3(R(-width * 0.35f, width * 0.35f), -height * 0.1f, 0f),
+                    new Vector2(R(0.7f, 1.1f), R(0.3f, 0.45f)));
+            }
         }
         else
         {
             Vis.Sprite(go.transform, "Edge", ArtLibrary.RoundedRect(64, 12f, 18), Palette.TerrainLight,
                 3, new Vector3(-width * 0.5f + 0.06f, 0f, 0f), new Vector2(0.12f, Mathf.Max(0.2f, height - 0.2f)), true);
+
+            // корни и мох на стене
+            for (int i = 0; i < 2; i++)
+            {
+                float y = R(-height * 0.42f, height * 0.42f);
+                Vis.Sprite(go.transform, "WallMoss", ArtLibrary.MossPatch((seed + 30 + i) % 8),
+                    Palette.WithAlpha(Palette.Moss, 0.32f), 3,
+                    new Vector3(R(-0.08f, 0.08f) * width, y, 0f),
+                    new Vector2(R(0.5f, 0.8f), R(0.6f, 1.0f)));
+            }
         }
 
         if (collider)
@@ -528,6 +580,14 @@ public class LevelBuilder : MonoBehaviour
             box.size = new Vector2(width, height);
             if (climbable)
                 go.AddComponent<ClimbableSurface>();
+
+            if (kind == PlatformKind.OneWay)
+            {
+                PlatformEffector2D effector = go.AddComponent<PlatformEffector2D>();
+                effector.useOneWay = true;
+                effector.surfaceArc = 165f;
+                box.usedByEffector = true;
+            }
         }
 
         if (decorate)
@@ -537,71 +597,90 @@ public class LevelBuilder : MonoBehaviour
 
     void Decorate(GameObject go, float width, float height, PlatformKind kind, bool horizontal)
     {
-        if (kind == PlatformKind.OneWay)
-            return;
-
         // фиксированное зерно от позиции: один и тот же декор при каждом запуске/бейке
         int seed = Mathf.Abs(Mathf.RoundToInt(go.transform.position.x * 97f + go.transform.position.y * 31f)) + 7;
         System.Random rng = new System.Random(seed);
         float R(float min, float max) => (float)(min + (max - min) * rng.NextDouble());
 
-        int grassCount = horizontal ? Mathf.Clamp(Mathf.RoundToInt(width / 2.2f), 1, 10) : 0;
+        int grassCount = horizontal ? Mathf.Clamp(Mathf.RoundToInt(width / 3.2f), 1, 6) : 0;
         for (int i = 0; i < grassCount; i++)
         {
-            float x = -width * 0.5f + (i + 0.5f) * (width / grassCount) + R(-0.25f, 0.25f);
-            SpriteRenderer grass = Vis.Sprite(go.transform, "Grass", ArtLibrary.Grass(seed + i),
-                Color.Lerp(Palette.Moss, Palette.MossBright, R(0f, 0.5f)), 4,
-                new Vector3(x, height * 0.5f + 0.02f, 0f), new Vector2(0.55f, 0.28f));
+            float x = -width * 0.5f + (i + 0.5f) * (width / grassCount) + R(-0.22f, 0.22f);
+            SpriteRenderer grass = Vis.Sprite(go.transform, "Grass", ArtLibrary.Grass((seed + i) % 8),
+                Color.Lerp(Palette.Moss, Palette.MossBright, R(0f, 0.4f)), 4,
+                new Vector3(x, height * 0.5f + 0.02f, 0f), new Vector2(0.45f, 0.22f));
             grass.transform.localRotation = Quaternion.Euler(0f, 0f, R(-6f, 6f));
         }
 
         if (horizontal && width > 3f)
         {
-            if (rng.NextDouble() < 0.7)
+            if (rng.NextDouble() < 0.55)
             {
                 float x = R(-width * 0.42f, -width * 0.2f);
-                Vis.Sprite(go.transform, "Fern", ArtLibrary.Fern(seed + 11),
-                    Color.Lerp(Palette.Moss, Palette.MossBright, 0.35f), 4,
-                    new Vector3(x, height * 0.5f + 0.32f, 0f), new Vector2(0.9f, 0.9f));
+                Vis.Sprite(go.transform, "Fern", ArtLibrary.Fern((seed + 11) % 6),
+                    Color.Lerp(Palette.Moss, Palette.MossBright, 0.3f), 4,
+                    new Vector3(x, height * 0.5f + 0.26f, 0f), new Vector2(0.75f, 0.75f));
             }
 
-            if (rng.NextDouble() < 0.35)
+            if (rng.NextDouble() < 0.28)
             {
                 float x = R(width * 0.15f, width * 0.42f);
-                Vis.Sprite(go.transform, "Mushroom", ArtLibrary.Mushroom(seed + 23),
-                    Palette.Gold, 4, new Vector3(x, height * 0.5f + 0.18f, 0f), new Vector2(0.36f, 0.36f));
+                Vis.Sprite(go.transform, "Mushroom", ArtLibrary.Mushroom((seed + 23) % 5),
+                    Palette.Gold, 4, new Vector3(x, height * 0.5f + 0.14f, 0f), new Vector2(0.28f, 0.28f));
             }
 
-            if (rng.NextDouble() < 0.4)
+            if (rng.NextDouble() < 0.3)
             {
                 float x = R(-width * 0.45f, width * 0.45f);
                 Vis.Sprite(go.transform, "Flower", ArtLibrary.SoftCircle(64, 2f),
-                    Palette.WithAlpha(Palette.SpiritCyan, 0.35f), 4,
-                    new Vector3(x, height * 0.5f + 0.22f, 0f), new Vector2(0.4f, 0.4f));
+                    Palette.WithAlpha(Palette.SpiritCyan, 0.3f), 4,
+                    new Vector3(x, height * 0.5f + 0.18f, 0f), new Vector2(0.3f, 0.3f));
             }
         }
 
-        int vines = horizontal ? Mathf.Clamp(Mathf.RoundToInt(width / 5f), 0, 3) : 2;
+        if (horizontal && width > 9f)
+        {
+            for (int i = 0; i < 4; i++)
+            {
+                float x = -width * 0.4f + i * (width * 0.8f / 3f) + R(-0.5f, 0.5f);
+                Vis.Sprite(go.transform, "Stone", ArtLibrary.Rock((seed + 50 + i) % 7),
+                    i % 2 == 0 ? Palette.Stone : Palette.Terrain, 4,
+                    new Vector3(x, height * 0.5f + 0.08f, 0f),
+                    new Vector2(R(0.36f, 0.62f), R(0.26f, 0.44f)));
+            }
+
+            if (rng.NextDouble() < 0.7)
+            {
+                float x = R(-width * 0.4f, width * 0.4f);
+                Vis.Sprite(go.transform, "Bush", ArtLibrary.Bush((seed + 60) % 5),
+                    Palette.WithAlpha(Palette.Terrain, 0.6f), 3,
+                    new Vector3(x, height * 0.5f + 0.1f, 0f),
+                    new Vector2(R(1.3f, 2.0f), R(0.7f, 1.05f)));
+            }
+        }
+
+        if (!horizontal && height > 8f)
+        {
+            int roots = Mathf.Clamp(Mathf.RoundToInt(height / 9f), 1, 3);
+            for (int i = 0; i < roots; i++)
+            {
+                float y = -height * 0.35f + i * (height * 0.7f / Mathf.Max(1, roots - 1));
+                Vis.Sprite(go.transform, "WallRoots", ArtLibrary.RootCluster((seed + 70 + i) % 6),
+                    Palette.WithAlpha(Palette.TerrainDark, 0.8f), 1,
+                    new Vector3(width * 0.5f - 0.08f, y, 0f),
+                    new Vector2(0.55f, R(1.2f, 2.2f)));
+            }
+        }
+
+        int vines = horizontal ? Mathf.Clamp(Mathf.RoundToInt(width / 9f), 0, 2) : 1;
         for (int i = 0; i < vines; i++)
         {
             float x = R(-width * 0.45f, width * 0.45f);
-            float length = R(1.0f, 2.2f);
-            SpriteRenderer vine = Vis.Sprite(go.transform, "Vine", ArtLibrary.Vine(seed + 31 + i),
-                Color.Lerp(Palette.Moss, Palette.TerrainLight, 0.4f), 1,
-                new Vector3(x, -height * 0.5f - length * 0.5f, 0f), new Vector2(0.32f, length));
+            float length = R(0.8f, 1.5f);
+            SpriteRenderer vine = Vis.Sprite(go.transform, "Vine", ArtLibrary.Vine((seed + 31 + i) % 6),
+                Color.Lerp(Palette.Moss, Palette.TerrainLight, 0.35f), 1,
+                new Vector3(x, -height * 0.5f - length * 0.5f, 0f), new Vector2(0.24f, length));
             vine.transform.localRotation = Quaternion.Euler(0f, 0f, R(-4f, 4f));
-        }
-
-        if (!horizontal && height > 5f)
-        {
-            for (int i = 0; i < 3; i++)
-            {
-                float y = Random.Range(-height * 0.4f, height * 0.4f);
-                Vis.Sprite(go.transform, "WallMoss", ArtLibrary.SoftCircle(128, 2.2f),
-                    Palette.WithAlpha(Palette.Moss, 0.35f), 4,
-                    new Vector3(Random.Range(-0.1f, 0.1f) * width, y, 0f),
-                    new Vector2(Random.Range(0.4f, 0.9f), Random.Range(0.6f, 1.4f)));
-            }
         }
     }
 
@@ -714,10 +793,13 @@ public class LevelBuilder : MonoBehaviour
         GravityZone zone = go.AddComponent<GravityZone>();
         zone.Configure(Vector2.down);
 
-        Vis.Sprite(go.transform, "Field", ArtLibrary.SoftCircle(128, 1.7f),
-            Palette.WithAlpha(Palette.Boss, 0.09f), 1, Vector3.zero, size);
-        Vis.Sprite(go.transform, "Ring", ArtLibrary.Ring(128, 4f),
-            Palette.WithAlpha(Palette.Boss, 0.18f), 2, Vector3.zero, size * 0.9f);
+        SpriteRenderer field = Vis.Sprite(go.transform, "Field", ArtLibrary.SoftCircle(128, 1.7f),
+            Palette.WithAlpha(Palette.Boss, 0.05f), 1, Vector3.zero);
+        SetWorldSize(field, size);
+
+        SpriteRenderer ring = Vis.Sprite(go.transform, "Ring", ArtLibrary.Ring(128, 4f),
+            Palette.WithAlpha(Palette.Boss, 0.12f), 2, Vector3.zero);
+        SetWorldSize(ring, size * 0.9f);
 
         for (int i = 0; i < 4; i++)
         {
@@ -756,11 +838,164 @@ public class LevelBuilder : MonoBehaviour
         go.transform.position = new Vector3(x, y, 0f);
 
         Vis.Sprite(go.transform, "Glow", ArtLibrary.SoftCircle(128, 1.6f),
-            Palette.WithAlpha(Palette.Gold, 0.3f), 5, Vector3.zero, new Vector2(2.2f, 2.2f));
+            Palette.WithAlpha(Palette.Gold, 0.2f), 5, Vector3.zero, new Vector2(1.3f, 1.3f));
         Vis.Sprite(go.transform, "Flame", ArtLibrary.SoftCircle(128, 1.2f),
-            Palette.Gold, 6, Vector3.zero, new Vector2(0.32f, 0.45f));
+            Palette.Gold, 6, Vector3.zero, new Vector2(0.22f, 0.32f));
         Vis.Sprite(go.transform, "Base", ArtLibrary.RoundedRect(64, 12f, 18),
             Palette.TerrainDark, 5, new Vector3(0f, -0.35f, 0f), new Vector2(0.35f, 0.4f), true);
+    }
+
+    // ------------------------------------------------------------------ фоновые слои и атмосфера
+
+    void Backdrop(string name, Sprite sprite, Color color, int order, Vector2 position, Vector2 size, float rotation = 0f)
+    {
+        SpriteRenderer renderer = Vis.Sprite(_backdrop, name, sprite, color, order, position);
+        SetWorldSize(renderer, size);
+        renderer.transform.localRotation = Quaternion.Euler(0f, 0f, rotation);
+    }
+
+    void Foreground(string name, Sprite sprite, Color color, Vector2 position, Vector2 size, float rotation = 0f)
+    {
+        SpriteRenderer renderer = Vis.Sprite(_foreground, name, sprite, color, 60, position);
+        SetWorldSize(renderer, size);
+        renderer.transform.localRotation = Quaternion.Euler(0f, 0f, rotation);
+    }
+
+    static void SetWorldSize(SpriteRenderer renderer, Vector2 size)
+    {
+        if (renderer == null || renderer.sprite == null)
+            return;
+
+        Vector2 native = renderer.sprite.bounds.size;
+        if (native.x <= 0.0001f || native.y <= 0.0001f)
+            return;
+
+        renderer.transform.localScale = new Vector3(size.x / native.x, size.y / native.y, 1f);
+    }
+
+    void BuildBackdrops()
+    {
+        Color silhouette = Palette.WithAlpha(Palette.Ink, 0.34f);
+        Color mist = Palette.WithAlpha(Palette.Fog, 0.06f);
+        Color beam = Palette.WithAlpha(Palette.SpiritCyan, 0.035f);
+
+        // старт: старое дерево и светящийся пруд у колодца
+        Backdrop("Tree_Start", ArtLibrary.Tree(201), silhouette, -45, new Vector2(2f, 6f), new Vector2(3.2f, 12f));
+        Backdrop("Pond_Start", ArtLibrary.SoftCircle(128, 1.6f),
+            Palette.WithAlpha(Palette.SpiritCyan, 0.07f), -7, new Vector2(4f, 0.7f), new Vector2(9f, 2.2f));
+
+        // шахта: узкий ствол и столб света
+        Backdrop("Tree_Shaft", ArtLibrary.Tree(203), silhouette, -45, new Vector2(2f, 30f), new Vector2(2.6f, 14f));
+        Backdrop("Beam_Shaft", ArtLibrary.VerticalFade(64, 1.7f), beam, -12,
+            new Vector2(8f, 29f), new Vector2(2.2f, 18f), 7f);
+
+        // кривой сук: наклонный столб света сквозь ветви
+        Backdrop("Beam_Branch", ArtLibrary.VerticalFade(64, 1.7f), beam, -12,
+            new Vector2(26f, 42f), new Vector2(2.6f, 12f), -24f);
+
+        // ветви-мосты: свисающие лианы и три столба света
+        for (int i = 0; i < 6; i++)
+        {
+            float x = 48f + i * 10f;
+            Backdrop("CanopyVine", ArtLibrary.Vine(210 + i),
+                Palette.WithAlpha(Palette.Moss, 0.26f), -2,
+                new Vector2(x, 51.5f - Random.Range(0f, 1.2f)),
+                new Vector2(0.3f, Random.Range(2.4f, 4.2f)));
+        }
+
+        Backdrop("Beam_CanopyL", ArtLibrary.VerticalFade(64, 1.7f),
+            Palette.WithAlpha(Palette.Gold, 0.03f), -12, new Vector2(58f, 47f), new Vector2(2.4f, 13f), 14f);
+        Backdrop("Beam_CanopyR", ArtLibrary.VerticalFade(64, 1.7f),
+            Palette.WithAlpha(Palette.Gold, 0.025f), -12, new Vector2(92f, 47f), new Vector2(2.2f, 13f), -12f);
+
+        // башня: ствол Древа-хранителя
+        Backdrop("Tower_Trunk", ArtLibrary.Tree(208), silhouette, -40, new Vector2(81f, 30f), new Vector2(3f, 14f));
+        Backdrop("Tower_Beam", ArtLibrary.VerticalFade(64, 1.7f),
+            Palette.WithAlpha(Palette.Gold, 0.03f), -12, new Vector2(77f, 36f), new Vector2(2f, 12f), 4f);
+
+        // сердце леса: ствол Древа Предков и мягкое свечение
+        Backdrop("Hub_Trunk", ArtLibrary.Tree(210), silhouette, -42, new Vector2(73f, 8f), new Vector2(3f, 13f));
+        Backdrop("Hub_Glow", ArtLibrary.SoftCircle(128, 1.7f),
+            Palette.WithAlpha(Palette.Gold, 0.03f), -10, new Vector2(73f, 12f), new Vector2(6f, 5f));
+
+        // затонувшая роща: камыш по краям
+        for (int i = 0; i < 6; i++)
+        {
+            float x = 88f + i * 4f;
+            Backdrop("Reed", ArtLibrary.Grass(300 + i),
+                Palette.WithAlpha(Palette.Moss, 0.24f), -4,
+                new Vector2(x, 14f), new Vector2(0.65f, Random.Range(1.8f, 2.8f)));
+        }
+        Backdrop("Beam_Wind", ArtLibrary.VerticalFade(64, 1.7f), beam, -12,
+            new Vector2(101f, 21f), new Vector2(2.8f, 12f), -8f);
+
+        // терновый алтарь: небольшая арка из корней и руна
+        Backdrop("Shrine_Arch", ArtLibrary.RootCluster(214), Palette.WithAlpha(Palette.TerrainDark, 0.28f),
+            -3, new Vector2(121f, 25f), new Vector2(4.5f, 3f));
+        Backdrop("Shrine_Rune", ArtLibrary.Ring(128, 4f), Palette.WithAlpha(Palette.Boss, 0.15f),
+            -6, new Vector2(121f, 24f), new Vector2(1.6f, 1.6f));
+
+        // корни: низкий свод
+        for (int i = 0; i < 4; i++)
+        {
+            float x = 86f + i * 6f;
+            Backdrop("CaveRoot", ArtLibrary.RootCluster(220 + i),
+                Palette.WithAlpha(Palette.TerrainDark, 0.22f), -3, new Vector2(x, 4f),
+                new Vector2(2.2f, 1.6f), 180f);
+        }
+
+        // арена: узкие корни по краям, руны и туман
+        Backdrop("Boss_RootL", ArtLibrary.RootCluster(230), Palette.WithAlpha(Palette.TerrainDark, 0.26f),
+            -2, new Vector2(116f, 2f), new Vector2(4f, 8f));
+        Backdrop("Boss_RootR", ArtLibrary.RootCluster(231), Palette.WithAlpha(Palette.TerrainDark, 0.26f),
+            -2, new Vector2(142f, 2f), new Vector2(4f, 8f));
+        Backdrop("Boss_Rune", ArtLibrary.Ring(128, 4f), Palette.WithAlpha(Palette.Boss, 0.18f),
+            -6, new Vector2(128f, 10f), new Vector2(2.6f, 2.6f));
+        Backdrop("Boss_Fog", ArtLibrary.Fog(256, 96, 7), mist,
+            -8, new Vector2(128f, 1.2f), new Vector2(26f, 4f));
+    }
+
+    void BuildForeground()
+    {
+        for (int i = 0; i < _rooms.Count; i++)
+        {
+            RoomDef room = _rooms[i];
+            if (room.Bounds.width < 10f)
+                continue;
+
+            Color color = Palette.WithAlpha(Palette.Ink, 0.28f);
+            Foreground("FG_Left", ArtLibrary.Fern(400 + i), color,
+                new Vector2(room.Bounds.xMin + 0.8f, room.Bounds.yMin + 0.4f), new Vector2(1.5f, 1.5f));
+            Foreground("FG_Right", ArtLibrary.Fern(430 + i), color,
+                new Vector2(room.Bounds.xMax - 0.8f, room.Bounds.yMin + 0.4f), new Vector2(1.4f, 1.4f),
+                180f);
+        }
+    }
+
+    void AddAmbientMotes()
+    {
+        System.Random rnd = new System.Random(909);
+        for (int i = 0; i < _rooms.Count; i++)
+        {
+            RoomDef room = _rooms[i];
+            int count = Mathf.Clamp(Mathf.RoundToInt(room.Bounds.width * room.Bounds.height / 180f), 2, 5);
+
+            for (int m = 0; m < count; m++)
+            {
+                float x = (float)(room.Bounds.xMin + 2f + rnd.NextDouble() * (room.Bounds.width - 4f));
+                float y = (float)(room.Bounds.yMin + 2f + rnd.NextDouble() * (room.Bounds.height - 3f));
+                bool gold = rnd.NextDouble() < 0.45;
+                Color color = gold ? Palette.Gold : Palette.SpiritCyan;
+                color.a = (float)(0.28 + rnd.NextDouble() * 0.25);
+
+                SpriteRenderer mote = Vis.Sprite(_decor, "Mote", ArtLibrary.SoftCircle(64, 1.8f),
+                    color, 9, new Vector3(x, y, 0f), new Vector2(0.16f, 0.16f));
+
+                FloatingMote floating = mote.gameObject.AddComponent<FloatingMote>();
+                floating.Configure(color, (float)(0.4 + rnd.NextDouble() * 0.8),
+                    (float)(0.3 + rnd.NextDouble() * 0.5), (float)(rnd.NextDouble() * 6.0));
+            }
+        }
     }
 
     void AddAmbientTorches()

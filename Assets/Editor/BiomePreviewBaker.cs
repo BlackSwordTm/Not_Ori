@@ -98,6 +98,60 @@ namespace NotOri
                 Bake();
         }
 
+        /// <summary>Диагностика: крупные спрайты в превью.</summary>
+        public static void DumpLarge()
+        {
+            EditorSceneManager.OpenScene(PreviewPath, OpenSceneMode.Single);
+            SpriteRenderer[] renderers = Object.FindObjectsByType<SpriteRenderer>(FindObjectsSortMode.None);
+            foreach (SpriteRenderer renderer in renderers)
+            {
+                Vector3 size = renderer.bounds.size;
+                if (size.x > 4f || size.y > 4f)
+                    Debug.Log($"[LARGE] {renderer.name} pos={renderer.transform.position} size={size} color={renderer.color} parent={renderer.transform.parent?.name}");
+            }
+        }
+
+        /// <summary>Пересобрать превью и сразу отрендерить PNG.</summary>
+        public static void BakeAndCapture()
+        {
+            Bake();
+            CapturePreview();
+        }
+
+        /// <summary>Служебный рендер превью в PNG (для проверки и презентации).</summary>
+        public static void CapturePreview()
+        {
+            EditorSceneManager.OpenScene(PreviewPath, OpenSceneMode.Single);
+            Camera camera = GameObject.Find("PreviewCamera")?.GetComponent<Camera>();
+            if (camera == null)
+            {
+                Debug.LogError("[Not Ori] PreviewCamera не найдена.");
+                return;
+            }
+
+            const int width = 1600;
+            const int height = 900;
+            RenderTexture target = new RenderTexture(width, height, 24);
+            camera.aspect = (float)width / height;
+            camera.targetTexture = target;
+            camera.Render();
+
+            RenderTexture.active = target;
+            Texture2D texture = new Texture2D(width, height, TextureFormat.RGB24, false);
+            texture.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+            texture.Apply();
+
+            string path = Path.Combine(Directory.GetCurrentDirectory(), "Docs/screenshots/preview_quality.png");
+            File.WriteAllBytes(path, texture.EncodeToPNG());
+
+            camera.targetTexture = null;
+            RenderTexture.active = null;
+            Object.DestroyImmediate(texture);
+            Object.DestroyImmediate(target);
+
+            Debug.Log("[Not Ori] Превью сохранено: " + path);
+        }
+
         static void BuildEnemyVisual(EnemyBase enemy)
         {
             if (enemy == null)
@@ -119,8 +173,8 @@ namespace NotOri
             foreach (RoomDef room in builder.Rooms)
             {
                 AddLabel(parent,
-                    new Vector3(room.Bounds.center.x, room.Bounds.center.y, 0f),
-                    room.Title, 32, new Color(0.58f, 0.7f, 0.66f, 0.85f));
+                    new Vector3(room.Bounds.center.x, room.Bounds.yMax - 1.3f, 0f),
+                    room.Title, 30, new Color(0.58f, 0.7f, 0.66f, 0.82f));
             }
         }
 
@@ -185,7 +239,7 @@ namespace NotOri
 
             Camera camera = go.AddComponent<Camera>();
             camera.orthographic = true;
-            camera.orthographicSize = Mathf.Max(24f, bounds.height * 0.55f);
+            camera.orthographicSize = Mathf.Max(bounds.height * 0.6f, bounds.width / 3.7f);
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.backgroundColor = new Color(0.03f, 0.08f, 0.09f, 1f);
             camera.nearClipPlane = 0.1f;

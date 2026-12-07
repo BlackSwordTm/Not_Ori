@@ -482,6 +482,193 @@ public static class ArtLibrary
         });
     }
 
+    /// <summary>Живая кромка мха: неровная шапка с травинками. Для верхней кромки платформ.</summary>
+    public static Sprite MossCap(int width = 128, int height = 32, int seed = 7)
+    {
+        return Cached("mosscap" + width + "_" + height + "_" + seed, () =>
+        {
+            Texture2D tex = NewTexture(width, height);
+            Color32[] px = new Color32[width * height];
+            System.Random rnd = new System.Random(seed);
+
+            int bladeCount = 26;
+            float[] bx = new float[bladeCount];
+            float[] bh = new float[bladeCount];
+            float[] bl = new float[bladeCount];
+            for (int i = 0; i < bladeCount; i++)
+            {
+                bx[i] = (float)rnd.NextDouble() * width;
+                bh[i] = 3f + (float)rnd.NextDouble() * (height * 0.45f);
+                bl[i] = ((float)rnd.NextDouble() - 0.5f) * 7f;
+            }
+
+            float Top(float x)
+            {
+                return height * 0.56f
+                    + Mathf.Sin(x * 0.19f + seed * 0.7f) * 2.4f
+                    + Mathf.Sin(x * 0.061f + seed) * 3.4f;
+            }
+
+            for (int y = 0; y < height; y++)
+            {
+                for (int x = 0; x < width; x++)
+                {
+                    float top = Top(x);
+                    float alpha = Mathf.Clamp01(top - (y + 0.5f) + 0.5f);
+
+                    for (int i = 0; i < bladeCount; i++)
+                    {
+                        float dist = SdSegment(new Vector2(x + 0.5f, y + 0.5f),
+                            new Vector2(bx[i], Top(bx[i])),
+                            new Vector2(bx[i] + bl[i], Top(bx[i]) + bh[i]), 0.9f);
+                        alpha = Mathf.Max(alpha, Mathf.Clamp01(0.5f - dist));
+                    }
+
+                    if (alpha > 0f)
+                        px[y * width + x] = new Color32(255, 255, 255, (byte)(alpha * 255f));
+                }
+            }
+
+            tex.SetPixels32(px);
+            tex.Apply(false, false);
+            return Make(tex, new Vector4(14f, 0f, 14f, 0f));
+        });
+    }
+
+    /// <summary>Куст — несколько мягких кругов, силуэт для фона и декора.</summary>
+    public static Sprite Bush(int seed = 1)
+    {
+        return Cached("bush" + seed, () =>
+        {
+            const int size = 96;
+            System.Random rnd = new System.Random(seed);
+            Texture2D tex = NewTexture(size, size);
+            Color32[] px = new Color32[size * size];
+
+            int count = 5 + rnd.Next(3);
+            Vector3[] blobs = new Vector3[count];
+            for (int i = 0; i < count; i++)
+            {
+                float angle = Mathf.PI * (0.1f + 0.8f * i / count);
+                float radius = size * (0.22f + (float)rnd.NextDouble() * 0.12f);
+                blobs[i] = new Vector3(size * 0.5f + Mathf.Cos(angle) * size * 0.22f,
+                    size * 0.26f + Mathf.Sin(angle) * size * 0.18f, radius);
+            }
+
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float dist = 9999f;
+                    for (int i = 0; i < blobs.Length; i++)
+                    {
+                        float dx = (x + 0.5f - blobs[i].x) / blobs[i].z;
+                        float dy = (y + 0.5f - blobs[i].y) / (blobs[i].z * 0.85f);
+                        dist = Mathf.Min(dist, (Mathf.Sqrt(dx * dx + dy * dy) - 1f) * blobs[i].z);
+                    }
+                    float a = Mathf.Clamp01(0.5f - dist);
+                    if (a > 0f)
+                        px[y * size + x] = new Color32(255, 255, 255, (byte)(a * 255f));
+                }
+            }
+
+            tex.SetPixels32(px);
+            tex.Apply(false, false);
+            return Make(tex);
+        });
+    }
+
+    /// <summary>Пучок свисающих корней.</summary>
+    public static Sprite RootCluster(int seed = 1)
+    {
+        return Cached("roots" + seed, () =>
+        {
+            const int w = 96, h = 96;
+            System.Random rnd = new System.Random(seed);
+            Texture2D tex = NewTexture(w, h);
+            Color32[] px = new Color32[w * h];
+
+            int strands = 4 + rnd.Next(3);
+            Vector2[][] curves = new Vector2[strands][];
+            for (int i = 0; i < strands; i++)
+            {
+                float startX = w * (0.35f + (float)rnd.NextDouble() * 0.3f);
+                float endX = w * (0.1f + (float)rnd.NextDouble() * 0.8f);
+                curves[i] = new[]
+                {
+                    new Vector2(startX, h * 0.98f),
+                    new Vector2(startX + (float)(rnd.NextDouble() - 0.5) * 16f, h * 0.55f),
+                    new Vector2(endX, h * (0.05f + (float)rnd.NextDouble() * 0.2f))
+                };
+            }
+
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    float dist = 9999f;
+                    for (int i = 0; i < curves.Length; i++)
+                    {
+                        float d = Mathf.Min(
+                            SdSegment(new Vector2(x, y), curves[i][0], curves[i][1], 1.4f),
+                            SdSegment(new Vector2(x, y), curves[i][1], curves[i][2], 1.1f));
+                        dist = Mathf.Min(dist, d);
+                    }
+                    float a = Mathf.Clamp01(0.5f - dist);
+                    if (a > 0f)
+                        px[y * w + x] = new Color32(255, 255, 255, (byte)(a * 255f));
+                }
+            }
+
+            tex.SetPixels32(px);
+            tex.Apply(false, false);
+            return Make(tex);
+        });
+    }
+
+    /// <summary>Неровное пятно мха на камне.</summary>
+    public static Sprite MossPatch(int seed = 1)
+    {
+        return Cached("mosspatch" + seed, () =>
+        {
+            const int size = 64;
+            System.Random rnd = new System.Random(seed);
+            Texture2D tex = NewTexture(size, size);
+            Color32[] px = new Color32[size * size];
+
+            Vector4[] blobs = new Vector4[4];
+            for (int i = 0; i < blobs.Length; i++)
+            {
+                blobs[i] = new Vector4(
+                    size * (0.2f + (float)rnd.NextDouble() * 0.6f),
+                    size * (0.25f + (float)rnd.NextDouble() * 0.5f),
+                    size * (0.12f + (float)rnd.NextDouble() * 0.16f),
+                    (float)rnd.NextDouble() * 3f);
+            }
+
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float dist = 9999f;
+                    for (int i = 0; i < blobs.Length; i++)
+                    {
+                        float dx = (x + 0.5f - blobs[i].x) / blobs[i].z;
+                        float dy = (y + 0.5f - blobs[i].y) / (blobs[i].z * 0.7f);
+                        dist = Mathf.Min(dist, (Mathf.Sqrt(dx * dx + dy * dy) - 1f) * blobs[i].z);
+                    }
+                    float a = Mathf.Clamp01(0.5f - dist);
+                    if (a > 0f)
+                        px[y * size + x] = new Color32(255, 255, 255, (byte)(a * 255f));
+                }
+            }
+
+            tex.SetPixels32(px);
+            tex.Apply(false, false);
+            return Make(tex);
+        });
+    }
+
     // ------------------------------------------------------------------ утилиты
 
     public static Sprite Cached(string key, Func<Sprite> factory)
