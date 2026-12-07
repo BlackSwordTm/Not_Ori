@@ -11,8 +11,10 @@ using UnityEngine.InputSystem;
 ///   Прыжок   — Space / A (gamepad South)
 ///   Рывок    — Left Shift / B (gamepad East)
 ///   Крюк     — E / RB
-///   Отклик   — Левая кнопка мыши / X (gamepad West)
-///   Респавн  — R
+///   Отклик   — F / ЛКМ / Y (gamepad North)
+///   Атака    — J / X (gamepad West)
+///   Лечение  — Q / LB
+///   Респавн  — R (отладка)
 ///
 /// Нажатия «защёлкиваются» в Update и забираются в FixedUpdate один раз,
 /// иначе при нескольких физических шагах за кадр прыжок срабатывал бы дважды.
@@ -24,12 +26,16 @@ public class PlayerInputReader : MonoBehaviour
     InputAction _dash;
     InputAction _grapple;
     InputAction _bash;
+    InputAction _attack;
+    InputAction _heal;
     InputAction _respawn;
 
     bool _jumpLatch;
     bool _dashLatch;
     bool _grappleLatch;
     bool _bashLatch;
+    bool _attackLatch;
+    bool _healLatch;
     bool _respawnLatch;
 
     /// <summary>Направление движения в мировых координатах (нормализовано, с мёртвой зоной).</summary>
@@ -39,6 +45,7 @@ public class PlayerInputReader : MonoBehaviour
     public bool DashHeld => IsHeld(_dash);
     public bool GrappleHeld => IsHeld(_grapple);
     public bool BashHeld => IsHeld(_bash);
+    public bool HealHeld => IsHeld(_heal);
 
     void Awake()
     {
@@ -52,6 +59,8 @@ public class PlayerInputReader : MonoBehaviour
         _dash?.Enable();
         _grapple?.Enable();
         _bash?.Enable();
+        _attack?.Enable();
+        _heal?.Enable();
         _respawn?.Enable();
     }
 
@@ -62,6 +71,8 @@ public class PlayerInputReader : MonoBehaviour
         _dash?.Disable();
         _grapple?.Disable();
         _bash?.Disable();
+        _attack?.Disable();
+        _heal?.Disable();
         _respawn?.Disable();
     }
 
@@ -72,6 +83,8 @@ public class PlayerInputReader : MonoBehaviour
         _dash?.Dispose();
         _grapple?.Dispose();
         _bash?.Dispose();
+        _attack?.Dispose();
+        _heal?.Dispose();
         _respawn?.Dispose();
     }
 
@@ -86,6 +99,8 @@ public class PlayerInputReader : MonoBehaviour
         _dashLatch |= Pressed(_dash);
         _grappleLatch |= Pressed(_grapple);
         _bashLatch |= Pressed(_bash);
+        _attackLatch |= Pressed(_attack);
+        _healLatch |= Pressed(_heal);
         _respawnLatch |= Pressed(_respawn);
     }
 
@@ -93,6 +108,8 @@ public class PlayerInputReader : MonoBehaviour
     public bool ConsumeDashPress() => Consume(ref _dashLatch);
     public bool ConsumeGrapplePress() => Consume(ref _grappleLatch);
     public bool ConsumeBashPress() => Consume(ref _bashLatch);
+    public bool ConsumeAttackPress() => Consume(ref _attackLatch);
+    public bool ConsumeHealPress() => Consume(ref _healLatch);
     public bool ConsumeRespawnPress() => Consume(ref _respawnLatch);
 
     static bool Consume(ref bool latch)
@@ -156,9 +173,17 @@ public class PlayerInputReader : MonoBehaviour
         _grapple.AddBinding("<Gamepad>/rightShoulder");
 
         // ---------- Отклик (Bash) ----------
-        _bash = new InputAction("Bash", InputActionType.Button, "<Mouse>/leftButton");
-        _bash.AddBinding("<Keyboard>/f");
-        _bash.AddBinding("<Gamepad>/buttonWest");
+        _bash = new InputAction("Bash", InputActionType.Button, "<Keyboard>/f");
+        _bash.AddBinding("<Mouse>/leftButton");
+        _bash.AddBinding("<Gamepad>/buttonNorth");
+
+        // ---------- Атака ----------
+        _attack = new InputAction("Attack", InputActionType.Button, "<Keyboard>/j");
+        _attack.AddBinding("<Gamepad>/buttonWest");
+
+        // ---------- Лечение ----------
+        _heal = new InputAction("Heal", InputActionType.Button, "<Keyboard>/q");
+        _heal.AddBinding("<Gamepad>/leftShoulder");
 
         // ---------- Отладка ----------
         _respawn = new InputAction("Respawn", InputActionType.Button, "<Keyboard>/r");

@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 /// <summary>
@@ -28,6 +29,12 @@ public class BashTarget : MonoBehaviour, IBashable
     public Vector2 BashPosition => transform.position;
     public bool CanBash => isActiveAndEnabled;
 
+    /// <summary>Был ли объект уже оттолкнут (снаряды используют это, чтобы сменить владельца).</summary>
+    public bool WasBashed { get; private set; }
+
+    /// <summary>Уведомление для снарядов/ИИ: объект оттолкнули в направлении direction.</summary>
+    public event Action<Vector2> Bashed;
+
     void Awake()
     {
         _body = GetComponent<Rigidbody2D>();
@@ -45,6 +52,7 @@ public class BashTarget : MonoBehaviour, IBashable
 
     public void OnBashed(Vector2 direction, float force)
     {
+        WasBashed = true;
         Vector2 normalized = direction.sqrMagnitude > 0.0001f ? direction.normalized : Vector2.up;
         Vector2 impulse = normalized * force;
 
@@ -67,6 +75,8 @@ public class BashTarget : MonoBehaviour, IBashable
 
         if (destroyOnBash)
             Destroy(gameObject, destroyDelay);
+
+        Bashed?.Invoke(normalized);
     }
 
     void OnDrawGizmos()

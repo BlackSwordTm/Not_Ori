@@ -34,6 +34,16 @@ public class Launcher : MonoBehaviour
 
     readonly Dictionary<PlayerController, float> _lastUse = new Dictionary<PlayerController, float>();
 
+    /// <summary>Настройка из кода (левел-билдер).</summary>
+    public void Configure(Vector2 direction, float speed, bool isContinuous, float acceleration, float useCooldown = 0.35f)
+    {
+        localDirection = direction.sqrMagnitude > 0.001f ? direction.normalized : Vector2.up;
+        launchSpeed = Mathf.Max(0.1f, speed);
+        continuous = isContinuous;
+        continuousAcceleration = Mathf.Max(1f, acceleration);
+        cooldown = Mathf.Max(0.05f, useCooldown);
+    }
+
     Vector2 WorldDirection
     {
         get

@@ -177,6 +177,9 @@ public class BashState : PlayerStateBase
         // цель — в противоположном
         target.OnBashed(-direction, Cfg.bashThrowSpeed);
 
+        if (C.Health != null)
+            C.Health.SpendEnergy(C.Health.BashCost);
+
         C.RaiseBashed(target, direction);
         C.ResetAirAbilities();
         C.SetInputLock(Cfg.bashRecoverTime);

@@ -44,6 +44,9 @@ public class PlayerController : MonoBehaviour
     public PlayerMovementConfig Config => config;
     public PlayerAbility Unlocked => unlocked;
 
+    /// <summary>Здоровье/энергия. Назначается компонентом PlayerHealth при создании персонажа.</summary>
+    public PlayerHealth Health { get; set; }
+
     public PlayerStateId StateId { get; private set; }
     public float DeltaTime { get; private set; }
 
@@ -87,7 +90,8 @@ public class PlayerController : MonoBehaviour
 
     public bool CanDash => Has(PlayerAbility.Dash) && _dashCharges > 0 && _dashCooldownTimer <= 0f && !InputLocked;
     public bool CanGrapple => Has(PlayerAbility.Grapple) && _grappleCooldownTimer <= 0f;
-    public bool CanBash => Has(PlayerAbility.Bash) && !InputLocked;
+    public bool CanBash => Has(PlayerAbility.Bash) && !InputLocked &&
+                           (Health == null || Health.CanAffordBash);
 
     public GrappleAnchor PendingAnchor { get; set; }
     public IBashable PendingBashTarget { get; set; }
@@ -123,6 +127,8 @@ public class PlayerController : MonoBehaviour
 
     // ------------------------------------------------------------------ жизненный цикл
 
+    public static bool QuietConfigWarning;
+
     void Awake()
     {
         Motor = GetComponent<PlayerMotor>();
@@ -133,7 +139,8 @@ public class PlayerController : MonoBehaviour
         if (config == null)
         {
             config = ScriptableObject.CreateInstance<PlayerMovementConfig>();
-            Debug.LogWarning("PlayerController: не назначен PlayerMovementConfig, создан временный с настройками по умолчанию.", this);
+            if (!QuietConfigWarning)
+                Debug.LogWarning("PlayerController: не назначен PlayerMovementConfig, создан временный с настройками по умолчанию.", this);
         }
 
         Motor.Configure(config);
@@ -235,11 +242,59 @@ public class PlayerController : MonoBehaviour
 
     public void Unlock(PlayerAbility ability) => unlocked |= ability;
 
+    /// <summary>Полностью заменить набор разблокированных способностей (загрузка сохранения).</summary>
+    public void SetAbilities(PlayerAbility abilities) => unlocked = abilities;
+
+    /// <summary>Настройка при создании из кода (GameBootstrap): конфиг, способности, визуал, спавн.</summary>
+    public void ConfigureRuntime(PlayerMovementConfig movementConfig, PlayerAbility abilities,
+        Transform visual, Vector2 spawn)
+    {
+        if (movementConfig != null)
+        {
+            config = movementConfig;
+            Motor.Configure(movementConfig);
+        }
+
+        unlocked = abilities;
+        _dashCharges = config != null ? config.maxDashCharges : _dashCharges;
+
+        if (visual != null)
+            visualRoot = visual;
+
+        _spawnPosition = spawn;
+        FacingRight = startFacingRight;
+    }
+
+    /// <summary>Точка возрождения (Духовный Колодец).</summary>
+    public void SetSpawnPoint(Vector2 position) => _spawnPosition = position;
+
+    /// <summary>Телепорт без эффектов — для загрузки/возрождения.</summary>
+    public void TeleportAndReset(Vector2 position)
+    {
+        Motor.Teleport(position);
+        Motor.Velocity = Vector2.zero;
+        ResetAirAbilities();
+        ConsumeJumpBuffer();
+        ResetCoyote();
+        IsGliding = false;
+        if (StateId != PlayerStateId.Normal)
+            RequestState(PlayerStateId.Normal);
+    }
+
     public void ConsumeJumpBuffer() => _jumpBufferTimer = 0f;
 
     public void ResetCoyote() => _coyoteTimer = 0f;
 
-    public void SetInputLock(float seconds) => _inputLockTimer = Mathf.Max(_inputLockTimer, seconds);
+    /// <summary>Снять блокировку управления (после смерти/возрождения).</summary>
+    public void ClearInputLock() => _inputLockTimer = 0f;
+
+    public void SetInputLock(float seconds)
+    {
+        if (seconds <= 0f)
+            _inputLockTimer = 0f;
+        else
+            _inputLockTimer = Mathf.Max(_inputLockTimer, seconds);
+    }
 
     /// <summary>
     /// Фаза инерции: воздушное торможение не гасит горизонтальную скорость,

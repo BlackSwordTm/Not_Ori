@@ -39,6 +39,14 @@ public class GrappleAnchor : MonoBehaviour
     public bool IsAvailable => isActiveAndEnabled;
     public float Range => maxRange > 0f ? maxRange : float.PositiveInfinity;
 
+    /// <summary>Настройка из кода (левел-билдер).</summary>
+    public void Configure(GrappleAnchorMode anchorMode, float range = 0f, bool lineOfSight = false)
+    {
+        mode = anchorMode;
+        maxRange = Mathf.Max(0f, range);
+        requireLineOfSight = lineOfSight;
+    }
+
     void OnEnable()
     {
         if (!All.Contains(this))
