@@ -148,8 +148,8 @@ public class LevelBuilder : MonoBehaviour
         WallLeft(0f, 0f, 16f);
         WallRight(30f, 0f, 4f);
         WallRight(30f, 10f, 16f);
-        Ceiling(0f, 5f, 16f);
-        Ceiling(9f, 30f, 16f);
+        Ceiling(0f, 2f, 16f);
+        Ceiling(14f, 30f, 16f);
 
         Ledge(11f, 15f, 2.6f);
         Ledge(16f, 21f, 4.5f);
@@ -157,7 +157,7 @@ public class LevelBuilder : MonoBehaviour
         Ledge(20f, 24f, 9f);
         Ledge(8f, 12f, 11f);
         Ledge(1f, 9f, 13f);
-        Ledge(1f, 4f, 14.5f);
+        Ledge(5f, 8f, 14.5f, PlatformKind.OneWay);
         Ledge(12f, 17f, 8f, PlatformKind.OneWay);
 
         // ступенька к коридору в сердце леса
@@ -168,7 +168,7 @@ public class LevelBuilder : MonoBehaviour
         AddCheckpoint(4f, 0.2f, "start", "Лесная колыбель");
 
         AddShrine(10f, 0.9f, PlayerAbility.DoubleJump, "double_jump", "Двойной прыжок");
-        AddShrine(2.5f, 14.9f, PlayerAbility.Grapple, "grapple", "Крюк-кошка");
+        AddShrine(6.5f, 14.9f, PlayerAbility.Grapple, "grapple", "Крюк-кошка");
 
         AddEnemy(EnemyKind.Crawler, new Vector2(24f, 0.45f));
 
@@ -414,7 +414,7 @@ public class LevelBuilder : MonoBehaviour
     void BuildBossArena()
     {
         Floor(112f, 144f, 0f);
-        Ceiling(112f, 144f, 20f);
+        Ceiling(130f, 144f, 20f);
         WallLeft(112f, 4f, 20f);
         WallRight(144f, 0f, 20f);
 

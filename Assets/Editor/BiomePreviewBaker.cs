@@ -111,6 +111,79 @@ namespace NotOri
             }
         }
 
+        /// <summary>Диагностика пересечений коллайдеров и точек интереса.</summary>
+        public static void AuditOverlaps()
+        {
+            EditorSceneManager.OpenScene(PreviewPath, OpenSceneMode.Single);
+            Collider2D[] colliders = Object.FindObjectsByType<Collider2D>(FindObjectsSortMode.None);
+            int groundLayer = LayerMask.NameToLayer("Ground");
+            var grounds = new List<Collider2D>();
+            foreach (Collider2D collider in colliders)
+            {
+                if (!collider.isTrigger && collider.gameObject.layer == groundLayer)
+                    grounds.Add(collider);
+            }
+
+            for (int i = 0; i < grounds.Count; i++)
+            {
+                for (int j = i + 1; j < grounds.Count; j++)
+                {
+                    Bounds a = grounds[i].bounds;
+                    Bounds b = grounds[j].bounds;
+                    if (a.Intersects(b) && Mathf.Min(a.max.x, b.max.x) - Mathf.Max(a.min.x, b.min.x) > 0.02f
+                        && Mathf.Min(a.max.y, b.max.y) - Mathf.Max(a.min.y, b.min.y) > 0.02f)
+                    {
+                        Debug.Log($"[OVERLAP] {grounds[i].name}@{grounds[i].transform.position} <-> {grounds[j].name}@{grounds[j].transform.position}");
+                    }
+                }
+            }
+
+            foreach (Collider2D collider in colliders)
+            {
+                if (!collider.isTrigger)
+                    continue;
+
+                string type = null;
+                if (collider.GetComponentInParent<PickupOrb>() != null) type = "Orb";
+                else if (collider.GetComponentInParent<AbilityShrine>() != null) type = "Shrine";
+                else if (collider.GetComponentInParent<SoulLink>() != null) type = "SoulLink";
+                else if (collider.GetComponentInParent<LoreStone>() != null) type = "Lore";
+                else if (collider.GetComponentInParent<EnemyBase>() != null) type = "Enemy";
+                if (type == null)
+                    continue;
+
+                foreach (Collider2D ground in grounds)
+                {
+                    if (ground.bounds.Contains(collider.bounds.center))
+                        Debug.Log($"[INSIDE-GROUND] {type} {collider.name}@{collider.transform.position} inside {ground.name}@{ground.transform.position} bounds={ground.bounds}");
+                }
+            }
+
+            // платформы, чьи SPRITE-рамки пересекаются, даже если коллайдеры разнесены
+            SpriteRenderer[] renderers = Object.FindObjectsByType<SpriteRenderer>(FindObjectsSortMode.None);
+            var slabs = new List<SpriteRenderer>();
+            foreach (SpriteRenderer renderer in renderers)
+            {
+                string n = renderer.name;
+                if (n == "Floor" || n == "Ledge" || n == "Ceiling" || n == "WallLeft" || n == "WallRight" ||
+                    n == "FadingPlatform" || n == "PillarL" || n == "PillarR")
+                    slabs.Add(renderer);
+            }
+
+            for (int i = 0; i < slabs.Count; i++)
+            {
+                for (int j = i + 1; j < slabs.Count; j++)
+                {
+                    Bounds a = slabs[i].bounds;
+                    Bounds b = slabs[j].bounds;
+                    float ox = Mathf.Min(a.max.x, b.max.x) - Mathf.Max(a.min.x, b.min.x);
+                    float oy = Mathf.Min(a.max.y, b.max.y) - Mathf.Max(a.min.y, b.min.y);
+                    if (ox > 0.1f && oy > 0.1f)
+                        Debug.Log($"[SPRITE-OVERLAP] {slabs[i].name}@{slabs[i].transform.position} <-> {slabs[j].name}@{slabs[j].transform.position} ox={ox:0.00} oy={oy:0.00}");
+                }
+            }
+        }
+
         /// <summary>Пересобрать превью и сразу отрендерить PNG.</summary>
         public static void BakeAndCapture()
         {
