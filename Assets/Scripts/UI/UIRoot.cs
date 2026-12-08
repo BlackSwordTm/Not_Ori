@@ -42,6 +42,7 @@ public class UIRoot : MonoBehaviour
 
     Image[] _abilityIcons;
     Text[] _abilityKeys;
+    PlayerAbility _lastAbility = (PlayerAbility)(-1);
     static readonly PlayerAbility[] AbilityOrder =
     {
         PlayerAbility.DoubleJump,
@@ -1005,7 +1006,7 @@ public class UIRoot : MonoBehaviour
     {
         UpdateAbilityIcons();
 
-        if (_damageFlash != null)
+        if (_damageFlash != null && _damageAlpha > 0.0001f)
         {
             _damageAlpha = Mathf.MoveTowards(_damageAlpha, 0f, Time.unscaledDeltaTime * 1.6f);
             Color c = _damageFlash.color;
@@ -1026,6 +1027,10 @@ public class UIRoot : MonoBehaviour
             return;
 
         PlayerAbility unlocked = GameManager.Instance.Player.Unlocked;
+        if (unlocked == _lastAbility)
+            return;
+
+        _lastAbility = unlocked;
         for (int i = 0; i < _abilityIcons.Length; i++)
         {
             if (_abilityIcons[i] == null)

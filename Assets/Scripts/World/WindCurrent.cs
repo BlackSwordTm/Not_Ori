@@ -7,6 +7,7 @@ public class WindCurrent : MonoBehaviour
     Vector2 _direction;
     float _speed;
     Transform[] _streaks;
+    SpriteRenderer[] _streakRenderers;
     float[] _offsets;
 
     public static WindCurrent Spawn(Vector2 center, Vector2 size, Vector2 direction, float speed,
@@ -39,6 +40,7 @@ public class WindCurrent : MonoBehaviour
 
         int count = Mathf.Clamp(Mathf.RoundToInt(size.x / 2f), 4, 16);
         _streaks = new Transform[count];
+        _streakRenderers = new SpriteRenderer[count];
         _offsets = new float[count];
 
         float angle = Mathf.Atan2(_direction.y, _direction.x) * Mathf.Rad2Deg;
@@ -53,6 +55,7 @@ public class WindCurrent : MonoBehaviour
                 new Vector3(x, y, 0f), new Vector2(Random.Range(0.8f, 2.2f), 0.05f), true);
             streak.transform.localRotation = Quaternion.Euler(0f, 0f, angle);
             _streaks[i] = streak.transform;
+            _streakRenderers[i] = streak;
             _offsets[i] = Random.value;
         }
     }
@@ -87,9 +90,8 @@ public class WindCurrent : MonoBehaviour
             _streaks[i].localPosition = position;
 
             Color color = Palette.WithAlpha(Palette.SpiritCyan, 0.12f + Mathf.Sin(Time.time * 3f + i) * 0.06f);
-            SpriteRenderer renderer = _streaks[i].GetComponent<SpriteRenderer>();
-            if (renderer != null)
-                renderer.color = color;
+            if (_streakRenderers[i] != null)
+                _streakRenderers[i].color = color;
         }
     }
 }

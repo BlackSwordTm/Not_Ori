@@ -7,6 +7,8 @@ using UnityEngine;
 /// </summary>
 public class GameBootstrap : MonoBehaviour
 {
+    static bool _autoStarted;
+
     [Tooltip("Конфиг движения. Если пуст — используются значения по умолчанию из кода.")]
     public PlayerMovementConfig movementConfig;
 
@@ -15,7 +17,8 @@ public class GameBootstrap : MonoBehaviour
 
     void Awake()
     {
-        Application.targetFrameRate = 120;
+        bool benchmark = HasArg("-benchmark");
+        Application.targetFrameRate = benchmark ? -1 : 120;
         QualitySettings.vSyncCount = 0;
         Time.fixedDeltaTime = PhysicsWorld.FixedDeltaTime;
 
@@ -51,6 +54,28 @@ public class GameBootstrap : MonoBehaviour
 
         Manager.Bind(Player, Player.GetComponent<PlayerHealth>(), rig, level, ui);
         Manager.Boot();
+
+        // служебный автозапуск для профилирования/скриншотов: NotOriDev.exe -autostart
+        if (!_autoStarted)
+        {
+            foreach (string arg in System.Environment.GetCommandLineArgs())
+            {
+                if (arg == "-autostart")
+                {
+                    _autoStarted = true;
+                    Manager.StartNewGame();
+                    break;
+                }
+            }
+        }
+    }
+
+    static bool HasArg(string value)
+    {
+        foreach (string arg in System.Environment.GetCommandLineArgs())
+            if (arg == value)
+                return true;
+        return false;
     }
 
     Camera BuildCamera()

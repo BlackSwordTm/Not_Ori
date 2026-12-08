@@ -20,9 +20,9 @@ public class ForestBackground : MonoBehaviour
         _camera = camera;
 
         BuildSky();
-        _far = BuildTreeLayer("FarTrees", 0.88f, -985, 22, 0.55f, 0.9f);
-        _mid = BuildTreeLayer("MidTrees", 0.72f, -970, 18, 0.7f, 1.2f);
-        _near = BuildTreeLayer("NearTrees", 0.45f, -955, 10, 0.8f, 1.3f);
+        _far = BuildTreeLayer("FarTrees", 0.88f, -985, 16, 0.55f, 0.9f);
+        _mid = BuildTreeLayer("MidTrees", 0.72f, -970, 12, 0.7f, 1.2f);
+        _near = BuildTreeLayer("NearTrees", 0.45f, -955, 8, 0.8f, 1.3f);
 
         BuildFog();
         BuildLightShafts();
@@ -74,7 +74,9 @@ public class ForestBackground : MonoBehaviour
             float x = -34f + i * (220f / count) + Random.Range(-6f, 6f);
             float scale = Random.Range(minScale, maxScale);
 
-            SpriteRenderer tree = Vis.Sprite(layer.transform, "Tree", ArtLibrary.Tree(Random.Range(1, 999)),
+            // шесть общих силуэтов вместо уникальной текстуры на каждое дерево:
+            // это резко уменьшает число текстур и draw call'ов фона
+            SpriteRenderer tree = Vis.Sprite(layer.transform, "Tree", ArtLibrary.Tree((i % 6) + 1),
                 Palette.WithAlpha(color, Random.Range(0.35f, 0.62f)), sortingOrder,
                 new Vector3(x, -4.5f, 0f), new Vector2(2.56f * scale, 3.84f * scale));
 
@@ -116,7 +118,7 @@ public class ForestBackground : MonoBehaviour
 
     void BuildFireflies()
     {
-        _fireflies = new SpriteRenderer[28];
+        _fireflies = new SpriteRenderer[20];
         _fireflyBase = new Vector3[_fireflies.Length];
         _fireflyPhase = new float[_fireflies.Length];
 
