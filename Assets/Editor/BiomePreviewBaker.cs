@@ -59,6 +59,14 @@ namespace NotOri
             foreach (EnemyBase enemy in root.GetComponentsInChildren<EnemyBase>(true))
                 BuildEnemyVisual(enemy);
 
+            // манекен духа для просмотра модели в превью
+            GameObject playerPreview = new GameObject("PreviewPlayer");
+            playerPreview.transform.SetParent(root.transform, true);
+            playerPreview.transform.position = new Vector3(builder.StartPosition.x, builder.StartPosition.y, 0f);
+            playerPreview.AddComponent<PlayerVisual>().EnsureBuilt();
+            AddLabel(root.transform, new Vector3(builder.StartPosition.x, builder.StartPosition.y + 2.1f, 0f),
+                "Дух", 20, new Color(0.62f, 0.93f, 0.85f, 0.95f));
+
             // босс не спавнится LevelBuilder-ом — добавляем его в арену для превью
             EnemyBase boss = EnemyFactory.Spawn(EnemyKind.Boss, new Vector2(128f, 2f), root.transform);
             if (boss != null)
@@ -182,6 +190,200 @@ namespace NotOri
                         Debug.Log($"[SPRITE-OVERLAP] {slabs[i].name}@{slabs[i].transform.position} <-> {slabs[j].name}@{slabs[j].transform.position} ox={ox:0.00} oy={oy:0.00}");
                 }
             }
+        }
+
+        /// <summary>Проверка проходимости: связность верхних поверхностей платформ.</summary>
+        public static void AuditTraversal()
+        {
+            EditorSceneManager.OpenScene(PreviewPath, OpenSceneMode.Single);
+            BoxCollider2D[] boxes = Object.FindObjectsByType<BoxCollider2D>(FindObjectsSortMode.None);
+            int groundLayer = LayerMask.NameToLayer("Ground");
+            var surfaces = new List<(string name, float minX, float maxX, float top)>();
+
+            foreach (BoxCollider2D box in boxes)
+            {
+                if (box.isTrigger || box.gameObject.layer != groundLayer)
+                    continue;
+                Bounds b = box.bounds;
+                string n = box.gameObject.name;
+                bool standable = n == "Floor" || n == "Ledge" || n == "FadingPlatform" ||
+                                 n.StartsWith("Surface_") || n == "PillarL" || n == "PillarR";
+                if (!standable || b.size.x < 0.5f || b.size.x < b.size.y * 1.3f)
+                    continue;
+                surfaces.Add((n, b.min.x, b.max.x, b.max.y));
+            }
+
+            int start = -1;
+            for (int i = 0; i < surfaces.Count; i++)
+                if (surfaces[i].minX <= 8f && surfaces[i].maxX >= 8f && surfaces[i].top <= 1f)
+                    start = i;
+
+            if (start < 0)
+            {
+                Debug.LogError("[TRAVERSAL] стартовая поверхность не найдена");
+                return;
+            }
+
+            bool[] seen = new bool[surfaces.Count];
+            var queue = new Queue<int>();
+            queue.Enqueue(start);
+            seen[start] = true;
+            int visited = 0;
+
+            while (queue.Count > 0)
+            {
+                int i = queue.Dequeue();
+                visited++;
+                for (int j = 0; j < surfaces.Count; j++)
+                {
+                    if (seen[j])
+                        continue;
+
+                    float gap = surfaces[j].minX > surfaces[i].maxX
+                        ? surfaces[j].minX - surfaces[i].maxX
+                        : surfaces[i].minX > surfaces[j].maxX
+                            ? surfaces[i].minX - surfaces[j].maxX
+                            : 0f;
+                    float rise = surfaces[j].top - surfaces[i].top;
+
+                    bool jump = rise >= -0.5f && rise <= 6.2f && gap <= 7.5f;
+                    bool drop = rise < -0.5f && -rise <= 22f && gap <= 10f;
+                    if (jump || drop)
+                    {
+                        seen[j] = true;
+                        queue.Enqueue(j);
+                    }
+                }
+            }
+
+            Debug.Log($"[TRAVERSAL] surfaces={surfaces.Count} reachable={visited} start=({surfaces[start].minX:0.0}..{surfaces[start].maxX:0.0}, top {surfaces[start].top:0.0})");
+            for (int i = 0; i < surfaces.Count; i++)
+            {
+                if (!seen[i])
+                    Debug.Log($"[TRAVERSAL-ISOLATED] {surfaces[i].name} x={surfaces[i].minX:0.0}..{surfaces[i].maxX:0.0} top={surfaces[i].top:0.0}");
+            }
+
+            int lowCeiling = 0;
+            foreach (var surface in surfaces)
+            {
+                float x = (surface.minX + surface.maxX) * 0.5f;
+                RaycastHit2D hit = Physics2D.Raycast(new Vector2(x, surface.top + 0.05f),
+                    Vector2.up, 2.2f, PlayerLayers.GroundMask);
+                if (hit.collider != null && hit.distance < 1.35f &&
+                    hit.collider.GetComponentInParent<SurfaceModifier>() == null)
+                {
+                    lowCeiling++;
+                    Debug.Log($"[LOW-CEILING] {surface.name} x={surface.minX:0.0}..{surface.maxX:0.0} top={surface.top:0.0} clearance={hit.distance:0.00}");
+                }
+            }
+            Debug.Log($"[TRAVERSAL] lowCeilings={lowCeiling}");
+        }
+
+        /// <summary>Крупные кадры моделей для проверки/презентации.</summary>
+        public static void CaptureShowcase()
+        {
+            EditorSceneManager.OpenScene(PreviewPath, OpenSceneMode.Single);
+            Camera camera = GameObject.Find("PreviewCamera")?.GetComponent<Camera>();
+            GameObject root = GameObject.Find("BiomePreview");
+            if (camera == null || root == null)
+                return;
+
+            camera.backgroundColor = new Color(0.055f, 0.13f, 0.15f, 1f);
+
+            foreach (TrailRenderer trail in Object.FindObjectsByType<TrailRenderer>(FindObjectsSortMode.None))
+            {
+                trail.Clear();
+                trail.enabled = false;
+            }
+
+            foreach (Transform child in root.transform)
+            {
+                if (child.name != "PreviewPlayer" && child.name != "PreviewCamera")
+                    child.gameObject.SetActive(false);
+            }
+
+            GameObject player = GameObject.Find("PreviewPlayer");
+            if (player != null)
+            {
+                player.transform.position = Vector3.zero;
+                HideNamed(player, "Aura");
+                RenderAt(camera, new Vector3(0f, 0.55f, -10f), 1.45f, "models_player.png");
+                player.SetActive(false);
+            }
+
+            GameObject stage = new GameObject("ModelStage");
+            stage.transform.SetParent(root.transform, true);
+
+            CaptureEnemy(camera, stage.transform, EnemyKind.Crawler, 1.0f, "models_crawler.png");
+            CaptureEnemy(camera, stage.transform, EnemyKind.Spitter, 1.7f, "models_spitter.png");
+            CaptureEnemy(camera, stage.transform, EnemyKind.Charger, 1.4f, "models_charger.png");
+            CaptureEnemy(camera, stage.transform, EnemyKind.Flyer, 1.3f, "models_flyer.png");
+            CaptureEnemy(camera, stage.transform, EnemyKind.Boss, 3.1f, "models_boss.png");
+
+            Debug.Log("[Not Ori] Модели отрендерены в Docs/screenshots/models_*.png");
+        }
+
+        static void CaptureEnemy(Camera camera, Transform parent, EnemyKind kind, float orthoSize, string fileName)
+        {
+            EnemyBase enemy = EnemyFactory.Spawn(kind, new Vector2(0f, kind == EnemyKind.Boss ? 1.8f : 0.45f), parent);
+            if (enemy == null)
+                return;
+
+            BuildEnemyVisual(enemy);
+            HideNamed(enemy.gameObject, "Glow");
+            HideNamed(enemy.gameObject, "Rim");
+            HideNamed(enemy.gameObject, "Aura");
+
+            float centerY = kind == EnemyKind.Boss ? 1.7f : 0.45f;
+            RenderAt(camera, new Vector3(0f, centerY, -10f), orthoSize, fileName);
+            Object.DestroyImmediate(enemy.gameObject);
+        }
+
+        static void HideNamed(GameObject root, string name)
+        {
+            foreach (SpriteRenderer renderer in root.GetComponentsInChildren<SpriteRenderer>(true))
+                if (renderer.name == name)
+                    renderer.enabled = false;
+        }
+
+        /// <summary>Диагностика модели духа в превью.</summary>
+        public static void DumpPlayerModel()
+        {
+            EditorSceneManager.OpenScene(PreviewPath, OpenSceneMode.Single);
+            GameObject player = GameObject.Find("PreviewPlayer");
+            if (player == null)
+            {
+                Debug.Log("no player");
+                return;
+            }
+
+            foreach (SpriteRenderer renderer in player.GetComponentsInChildren<SpriteRenderer>(true))
+                Debug.Log($"[PLAYER] {renderer.name} active={renderer.gameObject.activeInHierarchy} enabled={renderer.enabled} layer={renderer.sortingLayerName} order={renderer.sortingOrder} pos={renderer.transform.position} scale={renderer.transform.lossyScale} bounds={renderer.bounds.size} color={renderer.color}");
+        }
+
+        static void RenderAt(Camera camera, Vector3 position, float orthoSize, string fileName)
+        {
+            const int width = 1600;
+            const int height = 900;
+            camera.transform.position = position;
+            camera.orthographicSize = orthoSize;
+            camera.aspect = (float)width / height;
+
+            RenderTexture target = new RenderTexture(width, height, 24);
+            camera.targetTexture = target;
+            camera.Render();
+
+            RenderTexture.active = target;
+            Texture2D texture = new Texture2D(width, height, TextureFormat.RGB24, false);
+            texture.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+            texture.Apply();
+            string path = Path.Combine(Directory.GetCurrentDirectory(), "Docs/screenshots/" + fileName);
+            File.WriteAllBytes(path, texture.EncodeToPNG());
+
+            camera.targetTexture = null;
+            RenderTexture.active = null;
+            Object.DestroyImmediate(texture);
+            Object.DestroyImmediate(target);
         }
 
         /// <summary>Пересобрать превью и сразу отрендерить PNG.</summary>

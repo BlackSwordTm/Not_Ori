@@ -10,11 +10,18 @@ public class ChargerEnemy : EnemyBase
     float _timer;
     float _cooldown;
     float _chargeDirection;
+
+    Transform _bodyRoot;
+    Transform _headRoot;
+    Transform _tail;
     SpriteRenderer _body;
-    SpriteRenderer _horn;
+    SpriteRenderer _plate;
+    SpriteRenderer _snout;
     SpriteRenderer _eyeL;
     SpriteRenderer _eyeR;
     SpriteRenderer _glow;
+    SpriteRenderer _hornL;
+    SpriteRenderer _hornR;
     Transform[] _feet;
 
     protected override void BuildVisual()
@@ -23,35 +30,86 @@ public class ChargerEnemy : EnemyBase
         ContactDamage = 2;
         EssenceDrop = 9;
 
+        Vis.Sprite(transform, "Shadow", ArtLibrary.SoftCircle(128, 2.2f),
+            Palette.WithAlpha(Palette.Ink, 0.52f), 12, new Vector3(0f, -0.48f, 0f), new Vector2(1.55f, 0.32f));
+
         _glow = Vis.Sprite(transform, "Glow", ArtLibrary.SoftCircle(128, 2f),
-            Palette.WithAlpha(Palette.Danger, 0.12f), 14, Vector3.zero, new Vector2(2.4f, 1.8f));
+            Palette.WithAlpha(Palette.Danger, 0.06f), 13, Vector3.zero, new Vector2(1.8f, 1.4f));
 
-        _body = Vis.Sprite(transform, "Body", ArtLibrary.SoftCircle(128, 1.6f),
-            Palette.Wood, 16, Vector3.zero, new Vector2(1.5f, 0.9f));
-        Vis.Sprite(transform, "Plate", ArtLibrary.SoftCircle(128, 1.7f),
-            Palette.TerrainDark, 17, new Vector3(0f, 0.08f, 0f), new Vector2(1.1f, 0.55f));
-        Vis.Sprite(transform, "Moss", ArtLibrary.SoftCircle(128, 1.8f),
-            Palette.WithAlpha(Palette.Moss, 0.45f), 17, new Vector3(-0.2f, 0.25f, 0f), new Vector2(0.6f, 0.25f));
+        Vis.Sprite(transform, "Rim", ArtLibrary.SoftCircle(128, 0.55f),
+            Palette.WithAlpha(Palette.Gold, 0.14f), 14, Vector3.zero, new Vector2(2.0f, 1.25f));
 
-        _horn = Vis.Sprite(transform, "Horn", ArtLibrary.Triangle(64),
-            Palette.Gold, 18, new Vector3(0.62f, 0.28f, 0f), new Vector2(0.45f, 0.45f));
-        _horn.transform.localRotation = Quaternion.Euler(0f, 0f, -55f);
+        _bodyRoot = Vis.Node("BodyRoot", transform, Vector3.zero).transform;
 
-        _eyeL = Vis.Sprite(transform, "EyeL", ArtLibrary.SoftCircle(64, 1.2f),
-            Palette.Danger, 19, new Vector3(0.42f, 0.16f, 0f), new Vector2(0.14f, 0.1f));
-        _eyeR = Vis.Sprite(transform, "EyeR", ArtLibrary.SoftCircle(64, 1.2f),
-            Palette.Danger, 19, new Vector3(0.22f, 0.2f, 0f), new Vector2(0.1f, 0.08f));
+        Vis.Sprite(_bodyRoot, "Outline", ArtLibrary.SoftCircle(128, 0.5f),
+            Palette.WithAlpha(Palette.Ink, 0.9f), 15, new Vector3(-0.1f, 0.02f, 0f), new Vector2(1.6f, 1.02f));
 
-        _feet = new Transform[4];
-        for (int i = 0; i < _feet.Length; i++)
+        _body = Vis.Sprite(_bodyRoot, "Body", ArtLibrary.SoftCircle(128, 0.45f),
+            Palette.Terrain, 16, Vector3.zero, new Vector2(1.42f, 0.88f));
+        Vis.Sprite(_bodyRoot, "Rump", ArtLibrary.SoftCircle(128, 0.45f),
+            Palette.TerrainLight, 17, new Vector3(-0.52f, 0.02f, 0f), new Vector2(0.5f, 0.68f));
+
+        // каменные пластины на спине
+        for (int i = 0; i < 3; i++)
         {
-            float x = -0.45f + i * 0.3f;
-            SpriteRenderer foot = Vis.Sprite(transform, "Foot", ArtLibrary.RoundedRect(64, 12f, 18),
-                Palette.TerrainDark, 15, new Vector3(x, -0.42f, 0f), new Vector2(0.16f, 0.3f), true);
-            _feet[i] = foot.transform;
+            SpriteRenderer plate = Vis.Sprite(_bodyRoot, "Plate", ArtLibrary.Diamond(64),
+                i == 1 ? Palette.TerrainLight : Palette.Stone, 18,
+                new Vector3(-0.42f + i * 0.4f, 0.28f, 0f), new Vector2(0.28f, 0.38f));
+            plate.transform.localRotation = Quaternion.Euler(0f, 0f, -12f + i * 12f);
+            if (i == 1)
+                _plate = plate;
         }
 
-        RegisterRenderers(_body, _horn, _eyeL, _eyeR, _glow);
+        // моховая грива
+        for (int i = 0; i < 4; i++)
+        {
+            Vis.Sprite(_bodyRoot, "Mane", ArtLibrary.SoftCircle(128, 1.8f),
+                Palette.WithAlpha(i % 2 == 0 ? Palette.Moss : Palette.MossBright, 0.62f), 19,
+                new Vector3(-0.3f + i * 0.2f, 0.34f + (i % 2) * 0.05f, 0f), new Vector2(0.28f, 0.16f));
+        }
+
+        // голова и морда
+        _headRoot = Vis.Node("HeadRoot", _bodyRoot, new Vector3(0.62f, -0.02f, 0f)).transform;
+        Vis.Sprite(_headRoot, "Head", ArtLibrary.SoftCircle(128, 0.45f),
+            Palette.Stone, 19, Vector3.zero, new Vector2(0.55f, 0.46f));
+        _snout = Vis.Sprite(_headRoot, "Snout", ArtLibrary.RoundedRect(64, 14f, 18),
+            Palette.Ink, 20, new Vector3(0.22f, -0.08f, 0f), new Vector2(0.34f, 0.24f), true);
+        Vis.Sprite(_headRoot, "Nostril", ArtLibrary.SoftCircle(64, 1.4f),
+            Palette.Ink, 21, new Vector3(0.38f, -0.04f, 0f), new Vector2(0.05f, 0.04f));
+
+        _eyeL = Vis.Sprite(_headRoot, "EyeL", ArtLibrary.SoftCircle(64, 1.2f),
+            Palette.Danger, 21, new Vector3(0.02f, 0.1f, 0f), new Vector2(0.12f, 0.09f));
+        _eyeR = Vis.Sprite(_headRoot, "EyeR", ArtLibrary.SoftCircle(64, 1.2f),
+            Palette.Danger, 21, new Vector3(-0.14f, 0.13f, 0f), new Vector2(0.08f, 0.07f));
+
+        // рога
+        _hornL = Vis.Sprite(_headRoot, "HornL", ArtLibrary.Triangle(64),
+            Palette.Gold, 22, new Vector3(0.04f, 0.34f, 0f), new Vector2(0.2f, 0.42f));
+        _hornL.transform.localRotation = Quaternion.Euler(0f, 0f, -28f);
+        _hornR = Vis.Sprite(_headRoot, "HornR", ArtLibrary.Triangle(64),
+            Palette.Gold, 22, new Vector3(-0.16f, 0.36f, 0f), new Vector2(0.16f, 0.34f));
+        _hornR.transform.localRotation = Quaternion.Euler(0f, 0f, 24f);
+
+        // четыре ноги
+        _feet = new Transform[4];
+        for (int i = 0; i < 4; i++)
+        {
+            float x = -0.5f + i * 0.33f;
+            Transform leg = Vis.Node("Leg" + i, _bodyRoot, new Vector3(x, -0.34f, 0f)).transform;
+            Vis.Sprite(leg, "Leg", ArtLibrary.RoundedRect(64, 10f, 16),
+                Palette.TerrainDark, 15, new Vector3(0f, -0.1f, 0f), new Vector2(0.09f, 0.3f));
+            Vis.Sprite(leg, "Hoof", ArtLibrary.RoundedRect(64, 8f, 14),
+                Palette.Stone, 15, new Vector3(0f, -0.27f, 0f), new Vector2(0.12f, 0.08f));
+            _feet[i] = leg;
+        }
+
+        _tail = Vis.Node("Tail", _bodyRoot, new Vector3(-0.78f, 0.12f, 0f)).transform;
+        Vis.Sprite(_tail, "TailStem", ArtLibrary.RoundedRect(64, 8f, 14),
+            Palette.TerrainDark, 15, new Vector3(0f, -0.12f, 0f), new Vector2(0.05f, 0.3f));
+        Vis.Sprite(_tail, "TailTuft", ArtLibrary.SoftCircle(64, 1.8f),
+            Palette.Moss, 16, new Vector3(0f, -0.3f, 0f), new Vector2(0.18f, 0.14f));
+
+        RegisterRenderers(_body, _plate, _snout, _eyeL, _eyeR, _glow, _hornL, _hornR);
     }
 
     protected override void TickAI(float dt)
@@ -155,24 +213,39 @@ public class ChargerEnemy : EnemyBase
         }
 
         if (_glow != null)
-            _glow.color = Palette.WithAlpha(Palette.Danger, aggressive ? 0.35f : 0.1f);
+            _glow.color = Palette.WithAlpha(Palette.Danger, aggressive ? 0.34f : 0.1f);
 
         if (_feet != null)
         {
-            float speed = _mode == Mode.Charge ? 24f : 8f;
+            float speed = _mode == Mode.Charge ? 26f : 8f;
             for (int i = 0; i < _feet.Length; i++)
             {
                 if (_feet[i] == null)
                     continue;
-                float angle = Mathf.Sin(t * speed + i * 1.4f) * (aggressive ? 30f : 12f);
+                float angle = Mathf.Sin(t * speed + i * 1.4f) * (aggressive ? 32f : 12f);
                 _feet[i].localRotation = Quaternion.Euler(0f, 0f, angle);
             }
         }
 
-        if (_body != null)
+        if (_bodyRoot != null)
         {
-            float lean = _mode == Mode.Telegraph ? Mathf.Sin(t * 30f) * 2.5f : 0f;
-            _body.transform.localRotation = Quaternion.Euler(0f, 0f, lean);
+            float lean = _mode == Mode.Telegraph ? Mathf.Sin(t * 30f) * 3f : 0f;
+            if (_mode == Mode.Charge)
+                lean = -_chargeDirection * 7f;
+            _bodyRoot.localRotation = Quaternion.Euler(0f, 0f, lean);
+            float stomp = _mode == Mode.Charge ? Mathf.Sin(t * 26f) * 0.025f : Mathf.Sin(t * 5f) * 0.012f;
+            _bodyRoot.localPosition = new Vector3(0f, stomp, 0f);
         }
+
+        if (_headRoot != null)
+            _headRoot.localRotation = Quaternion.Euler(0f, 0f, aggressive ? Mathf.Sin(t * 24f) * 4f : 0f);
+
+        if (_tail != null)
+            _tail.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(t * 3.2f) * 12f - 20f);
+
+        if (_hornL != null)
+            _hornL.transform.localRotation = Quaternion.Euler(0f, 0f, -28f + Mathf.Sin(t * 4f) * 4f);
+        if (_hornR != null)
+            _hornR.transform.localRotation = Quaternion.Euler(0f, 0f, 24f - Mathf.Sin(t * 4f + 1f) * 4f);
     }
 }

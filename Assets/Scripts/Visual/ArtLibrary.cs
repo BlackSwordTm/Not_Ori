@@ -669,6 +669,47 @@ public static class ArtLibrary
         });
     }
 
+    /// <summary>Лист с прожилкой: уши духа, лепестки, крылья мотыльков.</summary>
+    public static Sprite Leaf(int seed = 1)
+    {
+        return Cached("leaf" + seed, () =>
+        {
+            const int size = 64;
+            System.Random rnd = new System.Random(seed);
+            Texture2D tex = NewTexture(size, size);
+            Color32[] px = new Color32[size * size];
+
+            float lean = ((float)rnd.NextDouble() - 0.5f) * 0.25f;
+            float width = 0.13f + (float)rnd.NextDouble() * 0.04f;
+
+            for (int y = 0; y < size; y++)
+            {
+                float ny = (y - size * 0.5f) / (size * 0.46f);
+                float taper = Mathf.Clamp01(1f - Mathf.Abs(ny));
+                float halfWidth = size * width * Mathf.Pow(taper, 0.62f);
+                float center = size * 0.5f + ny * size * lean;
+
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = Mathf.Abs(x + 0.5f - center);
+                    float a = Mathf.Clamp01(halfWidth - dx + 0.5f);
+                    if (a <= 0f)
+                        continue;
+
+                    // прожилка: чуть темнее тело листа по центру
+                    float vein = Mathf.Clamp01(1f - dx / Mathf.Max(1f, halfWidth * 0.12f));
+                    byte alpha = (byte)(a * 255f);
+                    byte shade = (byte)Mathf.Lerp(180f, 255f, 1f - vein);
+                    px[y * size + x] = new Color32(shade, shade, shade, alpha);
+                }
+            }
+
+            tex.SetPixels32(px);
+            tex.Apply(false, false);
+            return Make(tex);
+        });
+    }
+
     // ------------------------------------------------------------------ утилиты
 
     public static Sprite Cached(string key, Func<Sprite> factory)

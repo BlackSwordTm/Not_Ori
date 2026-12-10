@@ -152,12 +152,11 @@ public class LevelBuilder : MonoBehaviour
         Ceiling(14f, 30f, 16f);
 
         Ledge(11f, 15f, 2.6f);
-        Ledge(16f, 21f, 4.5f);
         Ledge(15f, 21f, 6f);
         Ledge(20f, 24f, 9f);
         Ledge(8f, 12f, 11f);
         Ledge(1f, 9f, 13f);
-        Ledge(5f, 8f, 14.5f, PlatformKind.OneWay);
+        Ledge(5f, 8f, 15.6f, PlatformKind.OneWay);
         Ledge(12f, 17f, 8f, PlatformKind.OneWay);
 
         // ступенька к коридору в сердце леса
@@ -168,7 +167,7 @@ public class LevelBuilder : MonoBehaviour
         AddCheckpoint(4f, 0.2f, "start", "Лесная колыбель");
 
         AddShrine(10f, 0.9f, PlayerAbility.DoubleJump, "double_jump", "Двойной прыжок");
-        AddShrine(6.5f, 14.9f, PlayerAbility.Grapple, "grapple", "Крюк-кошка");
+        AddShrine(6.5f, 16f, PlayerAbility.Grapple, "grapple", "Крюк-кошка");
 
         AddEnemy(EnemyKind.Crawler, new Vector2(24f, 0.45f));
 
@@ -297,15 +296,14 @@ public class LevelBuilder : MonoBehaviour
     void BuildHub()
     {
         Floor(38f, 82f, 4f);
-        Ceiling(38f, 78f, 28f);
-        Ceiling(84f, 86f, 28f);
+        Ceiling(38f, 72f, 28f);
         WallLeft(38f, 10f, 28f);
         WallRight(86f, 4f, 20f);
         WallRight(86f, 26f, 28f);
 
         Ledge(42f, 47f, 8f);
         Ledge(50f, 56f, 12f);
-        Ledge(56f, 62f, 15.5f);
+        Ledge(56f, 62f, 13.5f);
         Ledge(58f, 63f, 8f);
         Ledge(66f, 72f, 13f);
         Ledge(64f, 75f, 20f);
@@ -349,7 +347,7 @@ public class LevelBuilder : MonoBehaviour
     {
         Floor(86f, 96f, 14f);
         Floor(106f, 112f, 14f);
-        Ceiling(86f, 112f, 28f);
+        Ceiling(90f, 112f, 28f);
         WallLeft(86f, 14f, 20f);
         WallLeft(86f, 26f, 28f);
         WallRight(112f, 14f, 20f);
@@ -419,10 +417,10 @@ public class LevelBuilder : MonoBehaviour
         WallRight(144f, 0f, 20f);
 
         // колонны
-        Slab("PillarL", 120f, 3.5f, 1.4f, 7f, PlatformKind.Stone);
-        Slab("PillarR", 138f, 3.5f, 1.4f, 7f, PlatformKind.Stone);
-        Ledge(118f, 123f, 8f, PlatformKind.Stone);
-        Ledge(135f, 140f, 13f, PlatformKind.Stone);
+        Slab("PillarL", 120f, 2f, 1.4f, 4f, PlatformKind.Stone);
+        Slab("PillarR", 138f, 2f, 1.4f, 4f, PlatformKind.Stone);
+        Ledge(118f, 123f, 5.5f, PlatformKind.Stone);
+        Ledge(135f, 140f, 10f, PlatformKind.Stone);
 
         GameObject gate = BuildGate(new Vector2(112.6f, 2f), new Vector2(1.2f, 4f));
         _bossArena = gameObject.AddComponent<BossArena>();

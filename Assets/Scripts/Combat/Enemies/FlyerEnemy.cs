@@ -5,8 +5,13 @@ public class FlyerEnemy : EnemyBase
 {
     Vector2 _home;
     float _phase;
-    Transform _wingL;
-    Transform _wingR;
+    Transform _bodyRoot;
+    Transform _wingUL;
+    Transform _wingUR;
+    Transform _wingLL;
+    Transform _wingLR;
+    Transform _antennaL;
+    Transform _antennaR;
     SpriteRenderer _body;
     SpriteRenderer _glow;
 
@@ -18,22 +23,62 @@ public class FlyerEnemy : EnemyBase
         _home = transform.position;
         _phase = Random.value * 6f;
 
+        Vis.Sprite(transform, "Shadow", ArtLibrary.SoftCircle(128, 2.4f),
+            Palette.WithAlpha(Palette.Ink, 0.3f), 12, new Vector3(0f, -0.62f, 0f), new Vector2(0.75f, 0.2f));
+
         _glow = Vis.Sprite(transform, "Glow", ArtLibrary.SoftCircle(128, 2f),
-            Palette.WithAlpha(Palette.Boss, 0.18f), 14, Vector3.zero, new Vector2(1.9f, 1.9f));
+            Palette.WithAlpha(Palette.Boss, 0.09f), 13, Vector3.zero, new Vector2(1.5f, 1.5f));
 
-        _wingL = Vis.Sprite(transform, "WingL", ArtLibrary.SoftCircle(128, 1.6f),
-            Palette.WithAlpha(Palette.Boss, 0.55f), 15, new Vector3(-0.38f, 0.05f, 0f), new Vector2(0.75f, 0.35f)).transform;
-        _wingR = Vis.Sprite(transform, "WingR", ArtLibrary.SoftCircle(128, 1.6f),
-            Palette.WithAlpha(Palette.Boss, 0.55f), 15, new Vector3(0.38f, 0.05f, 0f), new Vector2(0.75f, 0.35f)).transform;
+        Vis.Sprite(transform, "Rim", ArtLibrary.SoftCircle(128, 0.55f),
+            Palette.WithAlpha(Palette.Boss, 0.22f), 12, Vector3.zero, new Vector2(1.4f, 1.1f));
 
-        _body = Vis.Sprite(transform, "Body", ArtLibrary.SoftCircle(128, 1.4f),
-            Palette.BossDeep, 17, Vector3.zero, new Vector2(0.55f, 0.5f));
-        Vis.Sprite(transform, "EyeL", ArtLibrary.SoftCircle(64, 1.1f),
-            Palette.Gold, 18, new Vector3(-0.12f, 0.06f, 0f), new Vector2(0.1f, 0.1f));
-        Vis.Sprite(transform, "EyeR", ArtLibrary.SoftCircle(64, 1.1f),
-            Palette.Gold, 18, new Vector3(0.12f, 0.06f, 0f), new Vector2(0.1f, 0.1f));
-        Vis.Sprite(transform, "Antenna", ArtLibrary.White,
-            Palette.Boss, 18, new Vector3(0f, 0.3f, 0f), new Vector2(0.03f, 0.25f));
+        _bodyRoot = Vis.Node("BodyRoot", transform, Vector3.zero).transform;
+
+        Vis.Sprite(_bodyRoot, "Outline", ArtLibrary.SoftCircle(128, 0.5f),
+            Palette.WithAlpha(Palette.Ink, 0.85f), 14, new Vector3(0f, 0.02f, 0f), new Vector2(1.15f, 0.9f));
+
+        // крылья: две пары
+        _wingUL = Vis.Sprite(_bodyRoot, "WingUL", ArtLibrary.Leaf(41),
+            Palette.WithAlpha(Palette.Boss, 0.72f), 15, new Vector3(-0.3f, 0.15f, 0f), new Vector2(0.62f, 0.38f)).transform;
+        _wingUL.localRotation = Quaternion.Euler(0f, 0f, 34f);
+        _wingUR = Vis.Sprite(_bodyRoot, "WingUR", ArtLibrary.Leaf(42),
+            Palette.WithAlpha(Palette.Boss, 0.72f), 15, new Vector3(0.3f, 0.15f, 0f), new Vector2(0.62f, 0.38f)).transform;
+        _wingUR.localRotation = Quaternion.Euler(0f, 0f, -34f);
+
+        _wingLL = Vis.Sprite(_bodyRoot, "WingLL", ArtLibrary.Leaf(43),
+            Palette.WithAlpha(Palette.BossDeep, 0.7f), 14, new Vector3(-0.25f, -0.12f, 0f), new Vector2(0.42f, 0.28f)).transform;
+        _wingLL.localRotation = Quaternion.Euler(0f, 0f, -12f);
+        _wingLR = Vis.Sprite(_bodyRoot, "WingLR", ArtLibrary.Leaf(44),
+            Palette.WithAlpha(Palette.BossDeep, 0.7f), 14, new Vector3(0.25f, -0.12f, 0f), new Vector2(0.42f, 0.28f)).transform;
+        _wingLR.localRotation = Quaternion.Euler(0f, 0f, 12f);
+
+        // пятна на крыльях
+        Vis.Sprite(_wingUL, "Spot", ArtLibrary.SoftCircle(64, 1.6f), Palette.Gold, 16,
+            new Vector3(0.08f, 0.02f, 0f), new Vector2(0.09f, 0.09f));
+        Vis.Sprite(_wingUR, "Spot", ArtLibrary.SoftCircle(64, 1.6f), Palette.Gold, 16,
+            new Vector3(0.08f, 0.02f, 0f), new Vector2(0.09f, 0.09f));
+
+        // тело и голова
+        _body = Vis.Sprite(_bodyRoot, "Body", ArtLibrary.SoftCircle(128, 0.45f),
+            Palette.Boss, 17, new Vector3(0f, -0.06f, 0f), new Vector2(0.42f, 0.5f));
+        Vis.Sprite(_bodyRoot, "Thorax", ArtLibrary.SoftCircle(128, 0.45f),
+            Palette.MossBright, 18, new Vector3(0f, 0.1f, 0f), new Vector2(0.34f, 0.3f));
+        Vis.Sprite(_bodyRoot, "Head", ArtLibrary.SoftCircle(128, 0.45f),
+            Palette.WithAlpha(Palette.Ink, 0.85f), 19, new Vector3(0f, 0.27f, 0f), new Vector2(0.28f, 0.22f));
+
+        Vis.Sprite(_bodyRoot, "EyeL", ArtLibrary.SoftCircle(64, 1.2f), Palette.Gold, 20,
+            new Vector3(-0.08f, 0.3f, 0f), new Vector2(0.07f, 0.06f));
+        Vis.Sprite(_bodyRoot, "EyeR", ArtLibrary.SoftCircle(64, 1.2f), Palette.Gold, 20,
+            new Vector3(0.08f, 0.3f, 0f), new Vector2(0.07f, 0.06f));
+
+        _antennaL = Vis.Sprite(_bodyRoot, "AntennaL", ArtLibrary.RoundedRect(64, 8f, 12),
+            Palette.WithAlpha(Palette.MossBright, 0.8f), 19, new Vector3(-0.06f, 0.4f, 0f),
+            new Vector2(0.025f, 0.22f)).transform;
+        _antennaL.localRotation = Quaternion.Euler(0f, 0f, 26f);
+        _antennaR = Vis.Sprite(_bodyRoot, "AntennaR", ArtLibrary.RoundedRect(64, 8f, 12),
+            Palette.WithAlpha(Palette.MossBright, 0.8f), 19, new Vector3(0.06f, 0.4f, 0f),
+            new Vector2(0.025f, 0.22f)).transform;
+        _antennaR.localRotation = Quaternion.Euler(0f, 0f, -26f);
 
         RegisterRenderers(_body, _glow);
     }
@@ -70,13 +115,36 @@ public class FlyerEnemy : EnemyBase
 
     protected override void Animate()
     {
-        float flap = Mathf.Sin(Time.time * 16f + _phase);
-        if (_wingL != null)
-            _wingL.localScale = new Vector3(0.75f, 0.35f + flap * 0.16f, 1f);
-        if (_wingR != null)
-            _wingR.localScale = new Vector3(0.75f, 0.35f - flap * 0.16f, 1f);
+        float t = Time.time;
+        float flap = Mathf.Sin(t * 17f + _phase);
+
+        if (_wingUL != null)
+        {
+            _wingUL.localRotation = Quaternion.Euler(0f, 0f, 34f + flap * 22f);
+            _wingUL.localScale = new Vector3(0.62f * (1f + flap * 0.08f), 0.38f, 1f);
+        }
+        if (_wingUR != null)
+        {
+            _wingUR.localRotation = Quaternion.Euler(0f, 0f, -34f - flap * 22f);
+            _wingUR.localScale = new Vector3(0.62f * (1f - flap * 0.08f), 0.38f, 1f);
+        }
+        if (_wingLL != null)
+            _wingLL.localRotation = Quaternion.Euler(0f, 0f, -12f + Mathf.Sin(t * 17f + 1.6f) * 12f);
+        if (_wingLR != null)
+            _wingLR.localRotation = Quaternion.Euler(0f, 0f, 12f - Mathf.Sin(t * 17f + 1.6f) * 12f);
+
+        if (_bodyRoot != null)
+        {
+            _bodyRoot.localPosition = new Vector3(0f, Mathf.Sin(t * 5f + _phase) * 0.05f, 0f);
+            _bodyRoot.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(t * 3f) * 3f);
+        }
+
+        if (_antennaL != null)
+            _antennaL.localRotation = Quaternion.Euler(0f, 0f, 26f + Mathf.Sin(t * 6f) * 10f);
+        if (_antennaR != null)
+            _antennaR.localRotation = Quaternion.Euler(0f, 0f, -26f - Mathf.Sin(t * 6f + 1f) * 10f);
 
         if (_glow != null)
-            _glow.color = Palette.WithAlpha(Palette.Boss, 0.14f + Mathf.Sin(Time.time * 4f) * 0.05f);
+            _glow.color = Palette.WithAlpha(Palette.Boss, 0.14f + Mathf.Sin(t * 4f) * 0.05f);
     }
 }
