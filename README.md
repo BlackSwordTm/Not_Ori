@@ -206,7 +206,8 @@ Assets/
 - `Assets/` — исходники игры (сцена, скрипты, конфиги).
 - `Builds/Windows/NotOri.exe` — готовый Windows-билд (если собран).
 - `README.md` — этот документ.
-- `Docs/Not_Ori_Presentation.pptx` — презентация для защиты (16 слайдов).
+- `Docs/Not_Ori_Defense.pptx` — презентация к защите по образцу (14 слайдов).
+- `Docs/Not_Ori_Presentation.pptx` — расширенная версия презентации (16 слайдов).
 - `Docs/screenshots/` — скриншоты и исходная схема биома.
 
 ---
