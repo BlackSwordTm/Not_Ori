@@ -29,7 +29,11 @@ public enum Sfx
     Victory,
     MenuClick,
     MenuHover,
-    Unlock
+    Unlock,
+    FootNear, FootFar, FootBrake, LandHeavy,
+    WallGrip, WallStep, WallJump,
+    HookSwing, HookPull, HookRelease, GlideOpen, BashAim, BashLaunch,
+    SpiritWind, SpiritScrape, RopeStrain
 }
 
 /// <summary>Тип источника урона — нужен для разных реакций (игрок/враг/шипы).</summary>

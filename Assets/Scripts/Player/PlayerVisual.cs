@@ -46,6 +46,7 @@ public class PlayerVisual : MonoBehaviour
     SpriteRenderer _scarfB;
     SpriteRenderer _scarfC;
     TrailRenderer _trail;
+    ForestSpiritPlayerAppearance _appearance;
 
     SpriteRenderer[] _tintables;
     Color[] _baseColors;
@@ -77,6 +78,18 @@ public class PlayerVisual : MonoBehaviour
         _controller = GetComponent<PlayerController>();
         _motor = GetComponent<PlayerMotor>();
         _wasGrounded = _motor != null && _motor.IsGrounded;
+        if (_controller != null)
+        {
+            _appearance = gameObject.AddComponent<ForestSpiritPlayerAppearance>();
+            if (_appearance.Initialize(_controller))
+                _bodyRoot.gameObject.SetActive(false);
+            else
+            {
+                Destroy(_appearance);
+                _appearance = null;
+                Debug.LogWarning("Forest Spirit art is missing; using the original player appearance.", this);
+            }
+        }
     }
 
     void Build()
@@ -315,6 +328,13 @@ public class PlayerVisual : MonoBehaviour
         _eyeR.transform.localScale = new Vector3(0.085f, eyeY, 1f);
 
         // вспышка урона
+        if (_appearance != null)
+        {
+            float strength = Mathf.Clamp01(_flashTimer / .18f);
+            float alpha = _dead ? .15f : _invulnerableBlink ? .45f + Mathf.PingPong(t * 18f, .55f) : 1f;
+            _appearance.SetFeedback(_flashColor, strength, alpha);
+        }
+
         if (_flashTimer > 0f)
         {
             _flashTimer -= dt;

@@ -73,10 +73,8 @@ public class AudioDirector : MonoBehaviour
         _ambienceClip = BuildAmbience();
 
         _sfx = new AudioClip[Enum.GetValues(typeof(Sfx)).Length];
-        _sfx[(int)Sfx.Jump] = Synth("sfx_jump", 0.16f, (t, i) => Sweep(t, 0.16f, 330f, 620f, 0.5f) * Env(t, 0.16f, 0.01f, 0.12f));
-        _sfx[(int)Sfx.DoubleJump] = Synth("sfx_djump", 0.2f, (t, i) => Sweep(t, 0.2f, 480f, 900f, 0.45f) * Env(t, 0.2f, 0.01f, 0.16f));
-        _sfx[(int)Sfx.Dash] = Synth("sfx_dash", 0.22f, (t, i) => Noise(i) * Mathf.Exp(-t * 22f) * 0.5f + Sweep(t, 0.22f, 700f, 180f, 0.15f));
-        _sfx[(int)Sfx.Land] = Synth("sfx_land", 0.18f, (t, i) => Sweep(t, 0.18f, 120f, 55f, 0.7f) * Mathf.Exp(-t * 20f) + Noise(i) * Mathf.Exp(-t * 60f) * 0.16f);
+        foreach(Sfx id in Enum.GetValues(typeof(Sfx))) _sfx[(int)id]=SpiritSoundBank.Build(id);
+
         _sfx[(int)Sfx.Hurt] = Synth("sfx_hurt", 0.3f, (t, i) => (Saw(300f - t * 700f, t) * 0.35f + Noise(i) * 0.12f) * Env(t, 0.3f, 0.005f, 0.25f));
         _sfx[(int)Sfx.Die] = Synth("sfx_die", 0.9f, (t, i) => (Saw(420f - t * 380f, t) * 0.3f + Sine(70f, t) * 0.35f) * Env(t, 0.9f, 0.01f, 0.8f));
         _sfx[(int)Sfx.Slash] = Synth("sfx_slash", 0.14f, (t, i) => Noise(i) * Mathf.Exp(-t * 34f) * 0.55f + Sine(900f - t * 2500f, t) * 0.1f);
@@ -183,6 +181,12 @@ public class AudioDirector : MonoBehaviour
         _ambience.Play();
     }
 
+    internal AudioClip GetSfxClip(Sfx id)
+    {
+        int index=(int)id;
+        return _sfx!=null&&index>=0&&index<_sfx.Length?_sfx[index]:null;
+    }
+
     public void PlaySfx(Sfx id, float volume = 1f, float pitchJitter = 0.06f)
     {
         if (_sfx == null || _sfxSources == null)
@@ -192,11 +196,23 @@ public class AudioDirector : MonoBehaviour
         if (index < 0 || index >= _sfx.Length || _sfx[index] == null)
             return;
 
+        PlayClip(_sfx[index], volume, 1f + UnityEngine.Random.Range(-pitchJitter, pitchJitter));
+    }
+
+    // Footsteps must not perturb Unity's gameplay RNG.
+    internal void PlayMotionSfx(Sfx id,float volume,float pitch)
+    {
+        if(_sfxSources==null||SfxVolume<=0f)return;
+        var clip=GetSfxClip(id);
+        if(clip)PlayClip(clip,volume,pitch);
+    }
+
+    void PlayClip(AudioClip clip,float volume,float pitch)
+    {
         AudioSource source = _sfxSources[_sfxCursor];
         _sfxCursor = (_sfxCursor + 1) % _sfxSources.Length;
-
-        source.pitch = 1f + UnityEngine.Random.Range(-pitchJitter, pitchJitter);
-        source.PlayOneShot(_sfx[index], Mathf.Clamp01(volume) * SfxVolume);
+        source.pitch = pitch;
+        source.PlayOneShot(clip, Mathf.Clamp01(volume) * SfxVolume);
     }
 
     public void PlaySfxAt(Sfx id, Vector3 worldPosition, float volume = 1f)
