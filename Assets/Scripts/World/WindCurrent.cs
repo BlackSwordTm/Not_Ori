@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>Ветряной поток: визуальные полосы + Launcher, который несёт духа вперёд.</summary>
@@ -65,6 +66,39 @@ public class WindCurrent : MonoBehaviour
         SpriteRenderer soft = Vis.Sprite(parent, "Haze", ArtLibrary.SoftCircle(128, 1.6f),
             Palette.WithAlpha(Palette.SpiritCyan, 0.06f), 2, Vector3.zero, size);
         soft.transform.localScale = new Vector3(size.x, size.y, 1f);
+    }
+
+    /// <summary>Восстановить анимацию полос после загрузки из сцены-превью.</summary>
+    public void Adopt()
+    {
+        BoxCollider2D box = GetComponent<BoxCollider2D>();
+        _size = box != null ? box.size : new Vector2(4f, 2f);
+
+        Launcher launcher = GetComponent<Launcher>();
+        if (launcher != null)
+        {
+            Vector3 world = transform.TransformDirection(launcher.ConfiguredDirection);
+            _direction = world.sqrMagnitude > 0.0001f ? new Vector2(world.x, world.y).normalized : Vector2.right;
+            _speed = launcher.ConfiguredSpeed;
+        }
+
+        var streaks = new List<Transform>();
+        var renderers = new List<SpriteRenderer>();
+        foreach (Transform child in transform)
+        {
+            if (!child.name.StartsWith("Streak"))
+                continue;
+            streaks.Add(child);
+            SpriteRenderer renderer = child.GetComponent<SpriteRenderer>();
+            if (renderer != null)
+                renderers.Add(renderer);
+        }
+
+        _streaks = streaks.ToArray();
+        _streakRenderers = renderers.ToArray();
+        _offsets = new float[_streaks.Length];
+        for (int i = 0; i < _offsets.Length; i++)
+            _offsets[i] = (i * 0.37f) % 1f;
     }
 
     void Update()

@@ -115,6 +115,31 @@ public class AbilityShrine : MonoBehaviour
             _ring.color = Palette.WithAlpha(ColorFor(Ability), 0.12f);
     }
 
+    /// <summary>Восстановить данные святыни, собранной в сцене-превью.</summary>
+    public void Adopt(PlayerAbility ability, string id, string title)
+    {
+        Ability = ability;
+        Id = id ?? "";
+        Title = title ?? "";
+        if (!string.IsNullOrEmpty(Id))
+            name = "Shrine_" + Id;
+        _phase = Random.value * 6f;
+
+        _glow = FindRenderer("Glow");
+        _ring = FindRenderer("Ring");
+        _iconRoot = transform.Find("Icon");
+        _icon = _iconRoot != null ? _iconRoot.Find("Icon")?.GetComponent<SpriteRenderer>() : null;
+
+        if (GameManager.Instance != null && GameManager.Instance.HasFlag("shrine:" + Id))
+            MarkUsed();
+    }
+
+    SpriteRenderer FindRenderer(string childName)
+    {
+        Transform child = transform.Find(childName);
+        return child != null ? child.GetComponent<SpriteRenderer>() : null;
+    }
+
     public static Color ColorFor(PlayerAbility ability)
     {
         if ((ability & PlayerAbility.Bash) != 0) return Palette.Gold;

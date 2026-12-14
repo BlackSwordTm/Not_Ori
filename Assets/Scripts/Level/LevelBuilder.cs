@@ -23,7 +23,8 @@ public class RoomDef
 /// <summary>
 /// Строит первый биом по схеме: стартовая роща, колодец-шахта, верхние ветви, башня,
 /// центральное сердце леса, ветряная роща, алтарь Отклика, корни и арена Стража.
-/// Вся геометрия и декор создаются кодом — уровень воспроизводим и не зависит от ассетов.
+/// Если в сцене уже есть Biome_01 (после синхронизации с превью), билдер принимает его
+/// и восстанавливает несериализуемые данные компонентов. Если нет — строит биом кодом.
 /// </summary>
 public class LevelBuilder : MonoBehaviour
 {
@@ -54,6 +55,15 @@ public class LevelBuilder : MonoBehaviour
 
     public void Build()
     {
+        // Forest может содержать уже собранный биом (синхронизированный с превью).
+        // В этом случае не строим второй мир, а восстанавливаем данные компонентов.
+        GameObject prebuilt = GameObject.Find("Biome_01");
+        if (prebuilt != null)
+        {
+            AdoptExisting(prebuilt.transform);
+            return;
+        }
+
         World = new GameObject("Biome_01").transform;
 
         _backdrop = new GameObject("Backdrop").transform;
@@ -80,6 +90,158 @@ public class LevelBuilder : MonoBehaviour
 
         BuildBackdrops();
         AddAmbientTorches();        AddAmbientMotes();
+    }
+
+    /// <summary>
+    /// Принять мир, собранный в BiomePreview и перенесённый в Forest. Геометрия и визуал
+    /// остаются как в сцене; данные, которые Unity не сериализует из приватных полей
+    /// (id святынь, колодцев, сфер, тексты лора, пути движущихся платформ), восстанавливаются здесь.
+    /// </summary>
+    void AdoptExisting(Transform world)
+    {
+        World = world;
+        _backdrop = world.Find("Backdrop");
+        _content = world.Find("Content");
+        _decor = world.Find("Decor");
+        _foreground = world.Find("Foreground");
+        if (_content == null)
+            _content = world;
+
+        _rooms.Clear();
+        _enemySpawns.Clear();
+        _enemyObjects.Clear();
+        _checkpointList.Clear();
+        _links.Clear();
+        AddRooms();
+
+        // Враги пересоздаются фабрикой: их приватные поля и визуал не сериализуются.
+        EnemyBase[] enemies = _content.GetComponentsInChildren<EnemyBase>(true);
+        foreach (EnemyBase enemy in enemies)
+        {
+            if (enemy == null)
+                continue;
+            _enemySpawns.Add(new EnemySpawn { Kind = EnemyKindOf(enemy), Position = enemy.transform.position });
+            enemy.gameObject.SetActive(false);
+            Destroy(enemy.gameObject);
+        }
+
+        foreach (SoulLink link in _content.GetComponentsInChildren<SoulLink>(true))
+        {
+            string id = link.name.StartsWith("SoulLink_") ? link.name.Substring("SoulLink_".Length) : link.name;
+            link.Adopt(id, CheckpointTitle(id));
+            if (!_links.ContainsKey(id))
+                _links.Add(id, link);
+        }
+        foreach (string id in new[] { "start", "hub", "wind" })
+        {
+            if (_links.TryGetValue(id, out SoulLink link) && link != null)
+                _checkpointList.Add(link);
+        }
+
+        foreach (AbilityShrine shrine in _content.GetComponentsInChildren<AbilityShrine>(true))
+        {
+            string id = shrine.name.StartsWith("Shrine_") ? shrine.name.Substring("Shrine_".Length) : shrine.name;
+            if (TryGetShrine(id, out PlayerAbility ability, out string title))
+                shrine.Adopt(ability, id, title);
+        }
+
+        foreach (PickupOrb orb in _content.GetComponentsInChildren<PickupOrb>(true))
+        {
+            if (TryParseOrb(orb.name, out OrbKind kind, out int value, out string id))
+                orb.Adopt(kind, value, id);
+        }
+
+        foreach (LoreStone lore in _content.GetComponentsInChildren<LoreStone>(true))
+        {
+            string id = lore.name.StartsWith("Lore_") ? lore.name.Substring("Lore_".Length) : lore.name;
+            lore.Adopt(id, LoreText(id));
+        }
+
+        foreach (MovingPlatform platform in _content.GetComponentsInChildren<MovingPlatform>(true))
+        {
+            Vector2 origin = platform.transform.position;
+            platform.Adopt(origin, origin + new Vector2(6f, 0f), 3.2f);
+        }
+
+        foreach (WindCurrent wind in _content.GetComponentsInChildren<WindCurrent>(true))
+            wind.Adopt();
+
+        GameObject gate = _content.Find("BossGate")?.gameObject;
+        _bossArena = gameObject.AddComponent<BossArena>();
+        _bossArena.Setup(new Rect(113f, 0f, 29f, 19f), new Vector2(128f, 2f), gate,
+            GameManager.Instance != null && GameManager.Instance.HasFlag("boss_defeated"));
+
+        ResetEnemies();
+    }
+
+    static EnemyKind EnemyKindOf(EnemyBase enemy)
+    {
+        if (enemy is SpitterEnemy) return EnemyKind.Spitter;
+        if (enemy is ChargerEnemy) return EnemyKind.Charger;
+        if (enemy is FlyerEnemy) return EnemyKind.Flyer;
+        if (enemy is AncientGuardian) return EnemyKind.Boss;
+        return EnemyKind.Crawler;
+    }
+
+    static string CheckpointTitle(string id)
+    {
+        switch (id)
+        {
+            case "hub": return "Сердце леса";
+            case "wind": return "Затонувшая роща";
+            default: return "Лесная колыбель";
+        }
+    }
+
+    static bool TryGetShrine(string id, out PlayerAbility ability, out string title)
+    {
+        switch (id)
+        {
+            case "double_jump": ability = PlayerAbility.DoubleJump; title = "Двойной прыжок"; return true;
+            case "wall_climb": ability = PlayerAbility.WallClimb; title = "Лазание по мху"; return true;
+            case "dash": ability = PlayerAbility.Dash; title = "Рывок"; return true;
+            case "glide": ability = PlayerAbility.Glide; title = "Парение"; return true;
+            case "bash": ability = PlayerAbility.Bash; title = "Отклик (Bash)"; return true;
+            case "grapple": ability = PlayerAbility.Grapple; title = "Крюк-кошка"; return true;
+            default: ability = PlayerAbility.None; title = ""; return false;
+        }
+    }
+
+    static bool TryParseOrb(string name, out OrbKind kind, out int value, out string id)
+    {
+        kind = OrbKind.Essence;
+        value = 1;
+        id = "";
+        if (!name.StartsWith("Orb_"))
+            return false;
+
+        string[] parts = name.Split('_');
+        if (parts.Length < 3)
+            return false;
+
+        switch (parts[1])
+        {
+            case "Life": kind = OrbKind.Life; value = 1; break;
+            case "Energy": kind = OrbKind.Energy; value = 20; break;
+            case "Essence": kind = OrbKind.Essence; value = 10; break;
+            default: return false;
+        }
+        id = string.Join("_", parts, 2, parts.Length - 2);
+        return true;
+    }
+
+    static string LoreText(string id)
+    {
+        switch (id)
+        {
+            case "lore_start": return "Лес умирает. Ты — последний дух, который ещё помнит его песню.";
+            case "lore_shaft": return "Мох хранит память корней. Держись за него — он не подведёт.";
+            case "lore_hub": return "Сердце леса ещё бьётся. Древо Предков помнит всех, кто ушёл в корни.";
+            case "lore_wind": return "Ветер здесь помнит крылья. Оттолкнись от него — и он понесёт тебя.";
+            case "lore_bash": return "Отклик — не оружие. Это просьба, с которой лес отвечает ударом.";
+            case "lore_roots": return "Здесь корни держат камень. Дальше — тот, кто не хочет отпускать лес.";
+            default: return "";
+        }
     }
 
     // ------------------------------------------------------------------ комнаты

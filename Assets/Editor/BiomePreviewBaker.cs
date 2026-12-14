@@ -16,6 +16,7 @@ namespace NotOri
     public static class BiomePreviewBaker
     {
         const string PreviewPath = "Assets/Scenes/BiomePreview.unity";
+        const string ForestPath = "Assets/Scenes/Forest.unity";
         const string SpriteFolder = "Assets/Generated/BiomePreview";
 
         static readonly Dictionary<int, Sprite> SpriteCache = new Dictionary<int, Sprite>();
@@ -104,6 +105,71 @@ namespace NotOri
                 EditorSceneManager.OpenScene(PreviewPath, OpenSceneMode.Single);
             else
                 Bake();
+        }
+
+        /// <summary>
+        /// Перенести актуальный Biome_01 из BiomePreview в Forest. Forest остаётся игровой
+        /// сценой: в нём лежат GameBootstrap и уже собранный биом; при запуске LevelBuilder
+        /// не строит второй мир, а восстанавливает данные компонентов.
+        /// </summary>
+        [MenuItem("Not Ori/Синхронизировать Forest с превью", priority = 22)]
+        public static void SyncForestFromPreview()
+        {
+            if (EditorApplication.isPlaying)
+            {
+                EditorUtility.DisplayDialog("Not Ori", "Сначала выйдите из Play Mode.", "Ок");
+                return;
+            }
+
+            if (!Application.isBatchMode)
+                EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo();
+
+            Scene preview = EditorSceneManager.OpenScene(PreviewPath, OpenSceneMode.Single);
+            Scene forest = EditorSceneManager.OpenScene(ForestPath, OpenSceneMode.Additive);
+            SceneManager.SetActiveScene(forest);
+
+            GameObject source = null;
+            foreach (GameObject root in preview.GetRootGameObjects())
+            {
+                if (root.name == "Biome_01")
+                    source = root;
+                else
+                {
+                    Transform child = root.transform.Find("Biome_01");
+                    if (child != null)
+                        source = child.gameObject;
+                }
+            }
+
+            GameObject game = null;
+            foreach (GameObject root in forest.GetRootGameObjects())
+                if (root.name == "Game")
+                    game = root;
+
+            if (source == null || game == null)
+            {
+                Debug.LogError("[Not Ori] Не найден Biome_01 в превью или Game в Forest.");
+                return;
+            }
+
+            foreach (GameObject root in forest.GetRootGameObjects())
+                if (root.name == "Biome_01")
+                    Object.DestroyImmediate(root);
+
+            GameObject clone = Object.Instantiate(source);
+            clone.name = "Biome_01";
+            clone.transform.SetParent(null, true);
+            SceneManager.MoveGameObjectToScene(clone, forest);
+            clone.transform.SetParent(game.transform, false);
+            clone.transform.localPosition = Vector3.zero;
+
+            EditorSceneManager.SaveScene(forest, ForestPath);
+            EditorSceneManager.CloseScene(preview, true);
+            EditorSceneManager.OpenScene(ForestPath, OpenSceneMode.Single);
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+
+            Debug.Log("[Not Ori] Forest синхронизирован с превью: " + ForestPath);
         }
 
         /// <summary>Диагностика: крупные спрайты в превью.</summary>
@@ -344,6 +410,55 @@ namespace NotOri
             foreach (SpriteRenderer renderer in root.GetComponentsInChildren<SpriteRenderer>(true))
                 if (renderer.name == name)
                     renderer.enabled = false;
+        }
+
+        /// <summary>Служебный дамп: что именно строит LevelBuilder (для сверки с превью).</summary>
+        public static void DumpCodeLayout()
+        {
+            Scene temp = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            SceneManager.SetActiveScene(temp);
+
+            GameObject go = new GameObject("LayoutBuilder");
+            LevelBuilder builder = go.AddComponent<LevelBuilder>();
+            builder.Build();
+
+            var lines = new List<string>();
+            foreach (Transform t in builder.World.GetComponentsInChildren<Transform>(true))
+            {
+                string n = t.name;
+                bool platform = n == "Ledge" || n == "Floor" || n == "Ceiling" || n == "WallLeft" || n == "WallRight" ||
+                                n == "PillarL" || n == "PillarR" || n.StartsWith("Surface_") || n == "FadingPlatform" ||
+                                n == "MovingPlatform" || n == "BossGate" || n.StartsWith("BreakableWall_");
+                SpriteRenderer sr = t.GetComponent<SpriteRenderer>();
+                if (platform)
+                {
+                    Vector3 p = t.position;
+                    Vector3 s = t.lossyScale;
+                    Vector2 size = sr != null ? sr.size : Vector2.zero;
+                    lines.Add($"PLATFORM|{n}|{p.x:0.###}|{p.y:0.###}|{size.x:0.###}|{size.y:0.###}|{s.x:0.###}|{s.y:0.###}|{(t.parent ? t.parent.name : "")}");
+                }
+            }
+
+            foreach (EnemyBase e in builder.World.GetComponentsInChildren<EnemyBase>(true))
+                lines.Add($"ENEMY|{e.GetType().Name}|{e.transform.position.x:0.###}|{e.transform.position.y:0.###}");
+            foreach (AbilityShrine s in builder.World.GetComponentsInChildren<AbilityShrine>(true))
+                lines.Add($"SHRINE|{s.name}|{s.transform.position.x:0.###}|{s.transform.position.y:0.###}");
+            foreach (PickupOrb o in builder.World.GetComponentsInChildren<PickupOrb>(true))
+                lines.Add($"ORB|{o.name}|{o.transform.position.x:0.###}|{o.transform.position.y:0.###}");
+            foreach (SoulLink l in builder.World.GetComponentsInChildren<SoulLink>(true))
+                lines.Add($"SOUL|{l.name}|{l.transform.position.x:0.###}|{l.transform.position.y:0.###}");
+            foreach (GrappleAnchor g in builder.World.GetComponentsInChildren<GrappleAnchor>(true))
+                lines.Add($"GRAPPLE|{g.name}|{g.transform.position.x:0.###}|{g.transform.position.y:0.###}");
+            foreach (SkillTree st in builder.World.GetComponentsInChildren<SkillTree>(true))
+                lines.Add($"TREE|{st.name}|{st.transform.position.x:0.###}|{st.transform.position.y:0.###}");
+            foreach (LoreStone ls in builder.World.GetComponentsInChildren<LoreStone>(true))
+                lines.Add($"LORE|{ls.name}|{ls.transform.position.x:0.###}|{ls.transform.position.y:0.###}");
+
+            string path = "Assets/../Docs/_code_layout.txt";
+            System.IO.File.WriteAllLines(path, lines);
+            Debug.Log("[Not Ori] DumpCodeLayout: " + path + " lines=" + lines.Count);
+
+            EditorSceneManager.CloseScene(temp, true);
         }
 
         /// <summary>Диагностика модели духа в превью.</summary>

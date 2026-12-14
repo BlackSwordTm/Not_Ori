@@ -78,6 +78,27 @@ public class PickupOrb : MonoBehaviour
             _glow.color = Palette.WithAlpha(KindColor(_kind), pulse);
     }
 
+    /// <summary>Восстановить сферу, собранную в сцене-превью.</summary>
+    public void Adopt(OrbKind kind, int value, string uniqueId)
+    {
+        _kind = kind;
+        _value = value;
+        _uniqueId = uniqueId ?? "";
+        _collected = false;
+        _phase = Random.value * 6f;
+
+        _visual = transform.Find("Visual");
+        _glow = _visual != null ? _visual.Find("Glow")?.GetComponent<SpriteRenderer>() : null;
+        _icon = _visual != null ? _visual.Find("Icon")?.GetComponent<SpriteRenderer>() : null;
+
+        if (!string.IsNullOrEmpty(_uniqueId) && GameManager.Instance != null &&
+            GameManager.Instance.HasFlag("orb:" + _uniqueId))
+        {
+            _collected = true;
+            gameObject.SetActive(false);
+        }
+    }
+
     void OnTriggerEnter2D(Collider2D other)
     {
         if (_collected)

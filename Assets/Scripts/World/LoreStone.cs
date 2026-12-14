@@ -39,6 +39,16 @@ public class LoreStone : MonoBehaviour
         }
     }
 
+    /// <summary>Восстановить текст/флаг камня, собранного в сцене-превью.</summary>
+    public void Adopt(string id, string text)
+    {
+        _id = id ?? "";
+        _text = text ?? "";
+        Transform glow = transform.Find("Glow");
+        _glow = glow != null ? glow.GetComponent<SpriteRenderer>() : null;
+        _read = GameManager.Instance != null && GameManager.Instance.HasFlag("lore:" + _id);
+    }
+
     void OnTriggerEnter2D(Collider2D other)
     {
         if (_read)

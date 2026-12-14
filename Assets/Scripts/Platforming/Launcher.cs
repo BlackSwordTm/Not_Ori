@@ -44,6 +44,9 @@ public class Launcher : MonoBehaviour
         cooldown = Mathf.Max(0.05f, useCooldown);
     }
 
+    public Vector2 ConfiguredDirection => localDirection;
+    public float ConfiguredSpeed => launchSpeed;
+
     Vector2 WorldDirection
     {
         get

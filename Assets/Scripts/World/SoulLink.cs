@@ -142,4 +142,35 @@ public class SoulLink : MonoBehaviour
 
     /// <summary>Пометить колодец активным без эффектов (загрузка сохранения).</summary>
     public void SetActivatedSilent() => Activated = true;
+
+    /// <summary>
+    /// Принять колодец, уже собранный в сцене (Forest): восстановить id/title и ссылки на визуал,
+    /// потому что эти поля не сериализуются в сцену-превью.
+    /// </summary>
+    public void Adopt(string id, string title)
+    {
+        Id = string.IsNullOrEmpty(id) ? "soul_0" : id;
+        Title = string.IsNullOrEmpty(title) ? "Духовный Колодец" : title;
+        name = "SoulLink_" + Id;
+        _phase = Random.value * 6f;
+
+        _visual = transform.Find("Visual");
+        if (_visual != null)
+        {
+            _water = FindRenderer("Water");
+            _beam = FindRenderer("Beam");
+            _ring = FindRenderer("Ring");
+            _runeA = FindRenderer("RuneA");
+            _runeB = FindRenderer("RuneB");
+        }
+
+        if (GameManager.Instance != null && GameManager.Instance.HasFlag("checkpoint:" + Id))
+            SetActivatedSilent();
+    }
+
+    SpriteRenderer FindRenderer(string childName)
+    {
+        Transform child = _visual != null ? _visual.Find(childName) : null;
+        return child != null ? child.GetComponent<SpriteRenderer>() : null;
+    }
 }

@@ -50,6 +50,23 @@ public class MovingPlatform : MonoBehaviour
         _lastPosition = transform.position;
     }
 
+    /// <summary>
+    /// Восстановить путь после загрузки из сцены-превью. Видимые части и коллайдер уже есть,
+    /// приватные поля движения в сцену не сохраняются.
+    /// </summary>
+    public void Adopt(Vector2 pointA, Vector2 pointB, float speed)
+    {
+        _pointA = pointA;
+        _pointB = pointB;
+        _speed = Mathf.Max(0.1f, speed);
+        _body = GetComponent<Rigidbody2D>();
+        _collider = GetComponent<BoxCollider2D>();
+        _lastPosition = transform.position;
+        _t = 0.5f;
+        _direction = 1;
+        _delta = Vector2.zero;
+    }
+
     void FixedUpdate()
     {
         float distance = Vector2.Distance(_pointA, _pointB);
