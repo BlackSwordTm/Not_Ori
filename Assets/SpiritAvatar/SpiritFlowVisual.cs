@@ -32,6 +32,7 @@ namespace ForestSpiritFresh
         public Vector2 GrappleGrip=>grapple.Grip;
         readonly SpiritWallAnimation wallAnimation=new SpiritWallAnimation();
         public float WallContactWeight=>wallAnimation.Contact;
+        public float ClimbPhase=>wallAnimation.Phase;
         public float NearGripError=>wallAnimation.NearGripError;
         public float FarGripError=>wallAnimation.FarGripError;
         readonly SpiritArmLayer arms=new SpiritArmLayer();

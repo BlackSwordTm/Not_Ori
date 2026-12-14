@@ -5,6 +5,7 @@ namespace ForestSpiritFresh
     internal sealed class SpiritWallAnimation
     {
         public float Contact { get; private set; }
+        public float Phase => climbClock;
         public float PushAge { get; private set; } = 1f;
         public float NearGripError { get; private set; }
         public float FarGripError { get; private set; }

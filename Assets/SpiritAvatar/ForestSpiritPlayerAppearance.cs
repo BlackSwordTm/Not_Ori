@@ -21,6 +21,7 @@ public sealed class ForestSpiritPlayerAppearance : MonoBehaviour
     Vector2 worldBashDirection=Vector2.up;
     SpiritFlowVisual flow;
     SpiritFlowCloth cloth;
+    SpiritMotionAudio sound;
     Renderer[] renderers;
     Vector2 lastPosition;
     bool seenPosition;
@@ -47,6 +48,7 @@ public sealed class ForestSpiritPlayerAppearance : MonoBehaviour
         cloth.flow = flow;
         cloth.clothInk = material;
         cloth.manual = true;
+        sound = anchor.gameObject.AddComponent<SpiritMotionAudio>();
         player.Jumped += OnJump;
         player.GrappleAttached += OnGrappleAttached;
         player.Bashed += OnBashed;
@@ -111,7 +113,9 @@ public sealed class ForestSpiritPlayerAppearance : MonoBehaviour
     void LateUpdate()
     {
         float dt = Mathf.Min(Time.deltaTime, .05f);
-        if (!anchor || dt <= 0f) return;
+        if (!anchor) return;
+        bool audible=(!GameManager.Instance||GameManager.Instance.InGameplay)&&dt>0f;
+        if(dt<=0f){sound.Sample(frame,flow,null,0f,false);return;}
         Vector2 up = motor.Up.sqrMagnitude > .5f ? motor.Up : Vector2.up;
         var box = motor.Collider;
         var center = box ? box.transform.TransformPoint(box.offset) : transform.position;
@@ -159,6 +163,7 @@ public sealed class ForestSpiritPlayerAppearance : MonoBehaviour
         else grappleAnchor = null;
         flow.StepVisual(dt);
         cloth.Tick(dt);
+        sound.Sample(frame,flow,motor.Ground.Modifier,dt,audible);
 
         // Only move the displayed end of the existing line. The motor still
         // measures the rope from its own position and owns the anchor endpoint.
