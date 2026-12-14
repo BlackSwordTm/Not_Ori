@@ -503,7 +503,11 @@ namespace ForestSpiritFresh
                 var draw=armArt[side,j];
                 // An arm underneath a garment cannot punch through its 2D silhouette.
                 // Reveal still draws the original rig when requested, not a second set of arms.
-                                bool travelling=flow.Motion=="Run"||flow.Motion=="Air"||flow.Motion=="Land"||flow.Motion=="Dash";
+                                bool travelling=flow.Motion=="Run"||flow.Motion=="Air"||flow.Motion=="Land"||flow.Motion=="Dash"||flow.Motion=="GrappleRelease";
+                float grip=flow.WallContactWeight*(side==0?.97f:.57f);
+                reveal=Mathf.Max(reveal,grip);
+                if(side==0)reveal=Mathf.Max(reveal,flow.GrappleReveal);
+                reveal=Mathf.Max(reveal,flow.ActionHands*(side==0?1f:.82f));
                 draw.forceRenderingOff=visible&&!travelling&&reveal<.34f;
                 var p=draw.transform.localPosition;
                                 float beneath=side==0?.070f:.052f;
@@ -530,6 +534,40 @@ namespace ForestSpiritFresh
             collarMesh.RecalculateBounds();
         }
 
+        Collider2D clothWall;
+        Vector2 clothWallPoint,clothWallNormal;
+        float clothWallMemory;
+
+        void UpdateWall(SpiritMotionFrame motor,Vector2 anchor,float dt)
+        {
+            if(motor.OnWall&&motor.WallCollider&&motor.WallNormal.sqrMagnitude>.8f){
+                clothWall=motor.WallCollider;
+                clothWallPoint=clothWall.ClosestPoint(anchor);
+                clothWallNormal=motor.WallNormal.normalized;
+                clothWallMemory=.26f;
+            }else clothWallMemory=Mathf.Max(0f,clothWallMemory-dt);
+            if(clothWallMemory<=0f)clothWall=null;
+        }
+
+        void KeepClothOutsideWall()
+        {
+            if(!clothWall)return;
+            const float edge=.013f;
+            foreach(var p in cloth){
+                for(int i=Across;i<p.position.Length;i++){
+                    var v=p.position[i];
+                    float distance=Vector2.Dot(v-clothWallPoint,clothWallNormal);
+                    if(distance>=edge)continue;
+                    var surface=v-clothWallNormal*distance;
+                    if(!clothWall.OverlapPoint(surface-clothWallNormal*.032f))continue;
+                    var velocity=v-p.previous[i];
+                    float inward=Mathf.Min(0f,Vector2.Dot(velocity,clothWallNormal));
+                    p.position[i]=surface+clothWallNormal*edge;
+                    p.previous[i]=p.position[i]-(velocity-clothWallNormal*inward);
+                }
+            }
+        }
+
         public void Tick(float delta)
         {
             if(!flow||!flow.rig||delta<=0f)return;
@@ -538,6 +576,7 @@ namespace ForestSpiritFresh
             var motor=flow.motor;Vector2 velocity=motor.WorldVelocity;
             Vector2 a=rig.bones[1].position,b=rig.bones[2].position;
             Vector2 anchor=Vector2.Lerp(a,b,.20f);
+            UpdateWall(motor,anchor,delta);
             bool faceRight=rig.visual.localScale.x<0f;
             float face=faceRight?-1f:1f, scale=Mathf.Abs(rig.space.lossyScale.y);
             float lean=Mathf.Atan2((b.x-a.x)*face,b.y-a.y);
@@ -588,7 +627,7 @@ namespace ForestSpiritFresh
                     ?new Vector2(wake.x*.87f+face*(.45f+2.6f*calm),
                                  wake.y*.51f)
                     :
-                    new Vector2(wake.x*1.52f+face*.26f,wake.y*(wake.y>0f?2.45f:.86f));
+                    new Vector2(wake.x*1.52f+face*(.26f+.61f*flow.GlideLift),wake.y*(wake.y>0f?2.45f:.86f)+1.2f*flow.GlideLift);
                 float blend=(step+1f)/steps;
                 p.Solve(scale,calm,drag,bestFloor+(p.ribbon?.20f:.12f)*scale,floorPresent,
                     seed||turn?anchor:Vector2.Lerp(previousAnchor,anchor,blend),face,blend,elapsed-(steps-1-step)*SimDt,capeSpring);
@@ -596,6 +635,7 @@ namespace ForestSpiritFresh
                           StitchCape(scale);
             }
             if(steps==0)StitchCape(scale);
+            KeepClothOutsideWall();
             acc-=steps*SimDt;
             if(shown!=visible||seed){
                 shown=visible;collar.enabled=visible;

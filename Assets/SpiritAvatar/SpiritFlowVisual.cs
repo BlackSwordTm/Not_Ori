@@ -20,6 +20,20 @@ namespace ForestSpiritFresh
             public int view;
         }
         Pose[] poses;
+        readonly SpiritActionAnimation actions=new SpiritActionAnimation();
+        public string ActionMotion=>actions.Name;
+        public float ActionHands=>actions.Hands;
+        public float GlideLift=>actions.GlideLift;
+        public float CorpseOpacity=>actions.CorpseOpacity;
+        Pose wallTakeoff, grappleTakeoff;
+        readonly SpiritGrappleAnimation grapple=new SpiritGrappleAnimation();
+        public float GrappleReach=>grapple.Reach;
+        public float GrappleReveal=>Motion.StartsWith("Grapple",System.StringComparison.Ordinal)?grapple.Reveal:0f;
+        public Vector2 GrappleGrip=>grapple.Grip;
+        readonly SpiritWallAnimation wallAnimation=new SpiritWallAnimation();
+        public float WallContactWeight=>wallAnimation.Contact;
+        public float NearGripError=>wallAnimation.NearGripError;
+        public float FarGripError=>wallAnimation.FarGripError;
         readonly SpiritArmLayer arms=new SpiritArmLayer();
         bool demoNear,demoFar;
         public void SetArmAction(SpiritArmSide side,Vector3 shoulderElbowWrist,float weight=1f)=>arms.Set(side,shoulderElbowWrist,weight);
@@ -133,7 +147,10 @@ namespace ForestSpiritFresh
             if(turnHead==null)turnHead=new SpiritTurnHead(rig);
             turnHead.Set(Ease(0,1,amount));
             if(profile&&volume==null)volume=new SpiritProfileShape(rig,false,true);
-            volume?.Set(rig,profile);
+            if(volume!=null){
+                volume.OpenHands=Mathf.Max(wallAnimation.Contact,actions.OpenHands);
+                volume.Set(rig,profile);
+            }
             if(volume==null||Mathf.Approximately(amount,lastPaint))return;
             lastPaint=amount;
             if(lookRenderers==null||lookBlock==null){
@@ -165,12 +182,39 @@ namespace ForestSpiritFresh
             bool grounded=motor.Grounded;
             bool moving=speed>.20f||Mathf.Abs(motor.Axis)>.05f;
             int face=(motor.Dashing||speed<.40f)?motor.Facing:(v.x>0?1:-1);
+            bool wallPush=wallAnimation.Advance(motor,dt);
+            if(wallPush){
+                wallTakeoff=Grab();
+                wallTakeoff.view=0;
+                Copy(wallTakeoff,now);
+                ArrayClear();
+                rig.NudgeEars(64f);
+            }
+            if(motor.OnWall)face=motor.WallSide;
+            else if(wallAnimation.Pushing)face=wallAnimation.FaceWallDuringPush?wallAnimation.PushSide:-wallAnimation.PushSide;
+            bool grappleRelease=grapple.Step(motor,face,dt);
+            if(grappleRelease&&!grounded&&!motor.Dashing&&!motor.OnWall){
+                grappleTakeoff=Grab();
+                grappleTakeoff.view=0;
+                Copy(grappleTakeoff,now);
+                ArrayClear();
+                rig.NudgeEars(41f);
+            }
+            if(grapple.Holding||grapple.Releasing&&!grounded&&!motor.Dashing&&!motor.OnWall&&grapple.Release<.42f)
+                face=grapple.Facing;
+            actions.Step(motor,dt);
+            bool bashAim=actions.BashAim(motor);
+            if((bashAim||actions.BashLaunch)&&Mathf.Abs(motor.BashDirection.x)>.19f)
+                face=motor.BashDirection.x>0?1:-1;
+            if(actions.SwingFacing&&!motor.Dashing&&!motor.Grappling&&!motor.OnWall&&!bashAim)face=motor.AttackFacing;
+            if(actions.Death)face=lastDirection;
             bool reversing=grounded&&Mathf.Abs(motor.Axis)>.05f&&face!=motor.Facing;
             if(motor.Respawns!=lastRespawns){
                 lastRespawns=motor.Respawns;
                 Copy(poses[12],now);ArrayClear();arms.Reset();demoNear=demoFar=false;
                 groundBefore=false;landingAge=1;airAge=airVelocity=fallSpeed=moveWeight=drive=0;
                 phase=0;readyIdle=terrainLift=0;planted=-1;look=0;airborne=runningLanding=false;
+                grappleTakeoff=null;
             }
             if(face!=lastDirection){
                 lastDirection=face;
@@ -221,9 +265,24 @@ namespace ForestSpiritFresh
             float settle=runningLanding?Mathf.Lerp(.205f,.305f,landingStrength):Mathf.Lerp(.119f,.242f,landingStrength);
             string state;
             LandingCompression=LandingSink=LandingSupportYError=RunLift=0;CarryingStep=false;
-            if(motor.Dashing){
+            if(bashAim||actions.Death){
+                state=bashAim?"BashAim":"Death";
+                Copy(poses[11],requested);
+            }else if(motor.Dashing){
                 state="Dash";Blend(poses[13],poses[14],Ease(.012f,.114f,dashAge),requested);
                 if(!grounded)requested.root.y-=.14f;
+            }else if(grapple.Holding){
+                state=grapple.Catching?"GrappleCatch":motor.GrapplePull?"GrapplePull":"GrappleSwing";
+                Copy(poses[11],requested);
+                grapple.Body(requested.z,ref requested.root,motor.GrapplePull);
+            }else if(motor.OnWall){
+                state=motor.Climbing?"Climb":"WallSlide";
+                Copy(poses[11],requested);
+                wallAnimation.Body(requested.z,ref requested.root,motor.Climbing);
+            }else if(wallTakeoff!=null&&wallAnimation.Pushing&&!grounded){
+                state="WallJump";
+                Blend(wallTakeoff,poses[7],Ease(.035f,.225f,wallAnimation.PushAge),requested);
+                wallAnimation.Push(requested.z,ref requested.root);
             }else if(!grounded){
                 state="Air";
                 if(launched&&airAge<.128f){
@@ -245,6 +304,11 @@ namespace ForestSpiritFresh
                 // Speed changes the body attitude, not the shape or timing of the hand arc.
                 requested.z[0]+=6.2f*pace;requested.z[1]+=3.8f*pace;
                 requested.z[2]-=4.2f*pace;
+                if(grappleTakeoff!=null&&grapple.Releasing){
+                    state="GrappleRelease";
+                    Blend(grappleTakeoff,requested,grapple.Release,candidate);
+                    Copy(candidate,requested);
+                }
             }else if(landingAge<settle){
                 state="Land";
                 float bottom=runningLanding?Mathf.Lerp(.080f,.114f,landingStrength):Mathf.Lerp(.035f,.060f,landingStrength);
@@ -286,13 +350,18 @@ namespace ForestSpiritFresh
                 if(state=="Dash")rig.NudgeEars(-110f);
                 if(state=="Air")planted=-1;
             }
+            if(requested.view==1&&actions.NeedsBind(motor))
+                Copy(poses[11],requested);
             arms.Apply(requested.z,dt,state!="Dash");
+            actions.Apply(rig,motor,lastDirection,dt,requested.z,ref requested.root,ref requested.view);
             FollowPose(state,dt);
-            float viewTime=state=="Dash"?.069f:state=="Air"?.115f:requested.view==0?.140f:.123f;
+            float viewTime=actions.Name=="Attack"?.059f:state=="Dash"?.069f:state=="Air"?.115f:requested.view==0?.140f:.123f;
             look=Mathf.MoveTowards(look,requested.view==0?1:0,dt/viewTime);
             RenderPose(now,state=="Idle");
+            if(motor.OnWall&&!actions.Death)wallAnimation.Place(rig,motor);
+            if(grapple.Holding&&!actions.Death)grapple.Place(rig,motor);
             ContactWeight=RawContactError=CorrectedContactError=0;
-            if(motor.WorldUp&&grounded&&state!="Idle"&&state!="Dash"){
+            if(motor.WorldUp&&grounded&&!grapple.Holding&&!bashAim&&!actions.Death&&state!="Idle"&&state!="Dash"){
                 float idx=phase*run.Length;
                 var offset=rig.space.localPosition;
                 var floor=rig.transform.position;
@@ -373,7 +442,12 @@ namespace ForestSpiritFresh
                     }
                 }
             }else planted=-1;
-            DrawLook(look);
+            float visibleLook=look;
+            if(state=="WallJump"){
+                float turn=Ease(.020f,.078f,wallAnimation.PushAge)*(1f-Ease(.078f,.16f,wallAnimation.PushAge));
+                visibleLook=Mathf.Min(look,1f-.62f*turn);
+            }
+            DrawLook(visibleLook);
         }
         void GroundPose(float speed,float pace,Pose output){
             SampleRun(phase*run.Length,cyclePose);
@@ -401,7 +475,8 @@ namespace ForestSpiritFresh
             float stance=state=="Idle"?.070f:.054f;
             now.root=Vector3.SmoothDamp(now.root,requested.root,ref rootRate,stance,12f,dt);
             for(int i=0;i<now.z.Length;i++){
-                float tau=state=="Dash"?.031f:
+                float tau=actions.Name=="Attack"&&i>=15&&i<=20?.018f:
+                    state=="Dash"?.031f:
                     i<=2?(i==2?state=="Air"?.066f:.085f:state=="Land"?.037f:.052f):
                     i>=9&&i<=14?(state=="Land"?.037f:state=="Air"?.051f:.035f):
                     i>=15&&i<=20?(state=="Air"?(i>=18?.083f:.065f):state=="Land"?.071f:.046f):.049f;

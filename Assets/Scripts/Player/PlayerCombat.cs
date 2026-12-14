@@ -23,6 +23,10 @@ public class PlayerCombat : MonoBehaviour
     readonly HashSet<IDamageable> _unique = new HashSet<IDamageable>();
     ContactFilter2D _filter = new ContactFilter2D { useTriggers = false };
 
+    // Presentation hooks fire only when the corresponding action succeeds.
+    public event System.Action<bool> Attacked;
+    public event System.Action FocusHealed;
+
     public float CooldownNormalized => Mathf.Clamp01(_cooldown / Mathf.Max(0.01f, attackCooldown));
 
     void Awake()
@@ -42,8 +46,8 @@ public class PlayerCombat : MonoBehaviour
         if (_input == null)
             return;
 
-        if (_input.ConsumeHealPress() && _health != null)
-            _health.TryFocusHeal();
+        if (_input.ConsumeHealPress() && _health != null && _health.TryFocusHeal())
+            FocusHealed?.Invoke();
 
         if (_input.ConsumeAttackPress() && _cooldown <= 0f)
             Attack();
@@ -86,6 +90,7 @@ public class PlayerCombat : MonoBehaviour
             facingRight, Palette.SpiritCyan, attackRadius + 0.35f);
 
         AudioDirector.Instance?.PlaySfx(Sfx.Slash, 0.55f, 0.12f);
+        Attacked?.Invoke(facingRight);
 
         if (!hitSomething)
             return;

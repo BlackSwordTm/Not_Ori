@@ -14,6 +14,11 @@ public sealed class ForestSpiritPlayerAppearance : MonoBehaviour
     Transform anchor;
     PlayerController player;
     PlayerMotor motor;
+    GrappleAnchor grappleAnchor;
+    PlayerCombat combat;
+    PlayerHealth health;
+    int lastHealth;
+    Vector2 worldBashDirection=Vector2.up;
     SpiritFlowVisual flow;
     SpiritFlowCloth cloth;
     Renderer[] renderers;
@@ -43,10 +48,42 @@ public sealed class ForestSpiritPlayerAppearance : MonoBehaviour
         cloth.clothInk = material;
         cloth.manual = true;
         player.Jumped += OnJump;
+        player.GrappleAttached += OnGrappleAttached;
+        player.Bashed += OnBashed;
+        player.Launched += OnLaunched;
+        combat=owner.GetComponent<PlayerCombat>();
+        health=owner.GetComponent<PlayerHealth>();
+        if(combat){combat.Attacked+=OnAttacked;combat.FocusHealed+=OnFocusHealed;}
+        if(health){lastHealth=health.Health;health.HealthChanged+=OnHealthChanged;}
         return true;
     }
 
-    void OnJump(bool fromGround) => frame.JumpCount++;
+    void OnAttacked(bool right){frame.AttackFacing=right?1:-1;frame.AttackCount++;}
+    void OnFocusHealed(){frame.HealCount++;}
+    void OnHealthChanged(int current,int maximum)
+    {
+        if(current<lastHealth)frame.HurtCount++;
+        lastHealth=current;
+    }
+    void OnLaunched(Vector2 velocity)=>frame.HurtDirection=velocity;
+    void OnBashed(IBashable target,Vector2 direction){worldBashDirection=direction;frame.BashCount++;}
+
+    void OnGrappleAttached(GrappleAnchor target)
+    {
+        grappleAnchor = target;
+        frame.GrappleAttachCount++;
+    }
+
+    void OnJump(bool fromGround)
+    {
+        frame.JumpCount++;
+        if(!fromGround&&player.StateId==PlayerStateId.Normal&&player.AirJumpUsed)
+            frame.DoubleJumpCount++;
+        // The wall states emit Jumped before switching to Normal.
+        if (player.StateId != PlayerStateId.WallSlide && player.StateId != PlayerStateId.Climb) return;
+        frame.WallJumpSide = player.WallSide;
+        frame.WallJumpCount++;
+    }
 
     public void SetFeedback(Color tint, float strength, float alpha)
     {
@@ -62,7 +99,13 @@ public sealed class ForestSpiritPlayerAppearance : MonoBehaviour
 
     void OnDestroy()
     {
-        if (player) player.Jumped -= OnJump;
+        if (!player) return;
+        player.Jumped -= OnJump;
+        player.GrappleAttached -= OnGrappleAttached;
+        player.Bashed -= OnBashed;
+        player.Launched -= OnLaunched;
+        if(combat){combat.Attacked-=OnAttacked;combat.FocusHealed-=OnFocusHealed;}
+        if(health)health.HealthChanged-=OnHealthChanged;
     }
 
     void LateUpdate()
@@ -86,13 +129,46 @@ public sealed class ForestSpiritPlayerAppearance : MonoBehaviour
         frame.Grounded = motor.IsGrounded;
         frame.Dashing = player.StateId == PlayerStateId.Dash;
         frame.Facing = player.FacingRight ? 1 : -1;
-        frame.Axis = player.MoveInput.x;
+        frame.Axis = Vector2.Dot(player.MoveInput, motor.Right);
+        frame.Climbing = !frame.Grounded && player.StateId == PlayerStateId.Climb;
+        frame.OnWall = !frame.Grounded && (frame.Climbing || player.StateId == PlayerStateId.WallSlide);
+        frame.WallSide = player.WallSide;
+        var wall = frame.OnWall ? player.CurrentWall : default;
+        frame.WallCollider = wall.Hit ? wall.Collider : null;
+        frame.WallNormal = wall.Normal;
         frame.maxRun = Mathf.Max(1f, player.Config.runSpeed);
         frame.jumpSpeed = Mathf.Sqrt(Mathf.Max(1f, 2f * motor.GravityMagnitude * player.Config.jumpHeight));
         frame.terrain = PlayerLayers.StandMask;
         frame.WorldUp = up.y > .99f;
+        frame.Right=motor.Right;
+        frame.Dead=health&&health.IsDead;
+        frame.Gliding=player.IsGliding;
+        frame.BashAiming=player.StateId==PlayerStateId.Bash;
+        var aim=player.AimLine;
+        if(frame.BashAiming&&aim&&aim.enabled&&aim.positionCount>=2)
+            worldBashDirection=(aim.GetPosition(1)-aim.GetPosition(0)).normalized;
+        frame.BashDirection=new Vector2(Vector2.Dot(worldBashDirection,motor.Right),Vector2.Dot(worldBashDirection,up));
+        frame.Grappling = player.StateId == PlayerStateId.Grapple && grappleAnchor && grappleAnchor.IsAvailable;
+        if (frame.Grappling)
+        {
+            frame.GrappleAnchor = grappleAnchor.Position;
+            frame.GrapplePull = grappleAnchor.Mode == GrappleAnchorMode.Pull;
+            Vector2 delta = (frame.GrappleAnchor - position).normalized;
+            frame.GrappleDirection = new Vector2(Vector2.Dot(delta,motor.Right),Vector2.Dot(delta,up));
+        }
+        else grappleAnchor = null;
         flow.StepVisual(dt);
         cloth.Tick(dt);
+
+        // Only move the displayed end of the existing line. The motor still
+        // measures the rope from its own position and owns the anchor endpoint.
+        var rope = player.RopeLine;
+        if (frame.Grappling && rope && rope.enabled && rope.positionCount==2)
+        {
+            Vector3 from = rope.GetPosition(0);
+            Vector2 grip = flow.GrappleGrip;
+            rope.SetPosition(0,new Vector3(grip.x,grip.y,from.z));
+        }
 
         // Preserve the existing feedback while retaining each renderer's blend values.
         if (renderers == null) renderers = anchor.GetComponentsInChildren<Renderer>(true);
@@ -101,7 +177,7 @@ public sealed class ForestSpiritPlayerAppearance : MonoBehaviour
             if (!renderer) continue;
             renderer.GetPropertyBlock(block);
             block.SetColor(FlashId, flash);
-            block.SetFloat(OpacityId, opacity);
+            block.SetFloat(OpacityId, frame.Dead ? flow.CorpseOpacity : opacity);
             renderer.SetPropertyBlock(block);
         }
     }

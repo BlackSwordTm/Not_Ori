@@ -240,7 +240,8 @@ namespace ForestSpiritFresh
             return new Color32((byte)Mathf.Clamp(baseColor.r+d,0,255),
                 (byte)Mathf.Clamp(baseColor.g+d*.87f,0,255),(byte)Mathf.Clamp(baseColor.b+d*.75f,0,255),255);
         }
-        static void Reshape(SpiritRig2D r,Limb l)
+        public float OpenHands { get; set; }
+        void Reshape(SpiritRig2D r,Limb l)
         {
             var wrist=r.bones[l.bone+2];
             var restWrist=r.ProfileRest(l.bone+2);
@@ -267,6 +268,7 @@ namespace ForestSpiritFresh
                     var offset=l.rest[i]-restWrist;
                     if(l.fist){
                         // Fold the thumb into the palm and shorten the fingers without changing the wrist.
+                        Vector2 open=offset;
                         float curl=Sm((.036f-offset.y)/.108f);
                         float thumb=Mathf.Max(0f,(l.far?offset.x:-offset.x)-.040f);
                         offset.x+=(l.far?-1f:1f)*thumb*.78f*curl;
@@ -274,7 +276,8 @@ namespace ForestSpiritFresh
                         offset.y+=.50f*Mathf.Max(0f,-offset.y-.014f)+thumb*.40f*curl;
                         float ridge=Bell(offset.y,-.087f,.023f)*Bell(offset.x,l.far?.015f:-.023f,.047f);
                         var ink=l.color[i];
-                        float light=ridge*(l.far?9f:13f);
+                        offset=Vector2.Lerp(offset,open,OpenHands);
+                        float light=ridge*(l.far?9f:13f)*(1f-OpenHands);
                         l.color[i]=new Color32((byte)(ink.r+light),(byte)(ink.g+light*.83f),(byte)(ink.b+light*.68f),255);
                     }
                     var rigid=(Vector2)r.space.InverseTransformPoint(wrist.TransformPoint(offset));

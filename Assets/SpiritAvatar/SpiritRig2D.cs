@@ -242,6 +242,17 @@ namespace ForestSpiritFresh
             Angle(knee,shinBefore+blend*shinDelta);
             Angle(ankle,ankleAngle);
         }
+        public float PlaceWallContact(int limb,Vector2 contact,Vector2 sole,float angle,Vector2 pole,float weight)
+        {
+            var tip=bones[E[limb]];
+            Angle(tip,Mathf.LerpAngle(ParentAngle(tip),angle,weight));
+            var delta=contact-(Vector2)tip.TransformPoint(sole);
+            Vector2 a=Point(bones[U[limb]]), v=Unit(Point(tip)+P(space.InverseTransformVector(delta))-a);
+            Vector2 ort=new Vector2(-v.y,v.x);
+            int bend=Vector2.Dot(pole-a,ort)>=0f?1:-1;
+            CorrectContact(limb,delta*weight,bend);
+            return Vector2.Distance(contact,tip.TransformPoint(sole));
+        }
         public float ReferenceFloorOffset()
         {
             // Support from toe, heel and middle sole (shared by both motion directions).
